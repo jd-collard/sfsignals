@@ -1,9 +1,16 @@
 {
   "canonical": "https://sfsignals.com/",
   "kit": {
-    "url": "https://sf-signals.kit.com/subscribe",
-    "verified_url": "https://sf-signals.kit.com/subscribe",
-    "approved_url": "https://sf-signals.kit.com/subscribe"
+    "en": {
+      "url": "https://sf-signals.kit.com/subscribe",
+      "verified_url": "https://sf-signals.kit.com/subscribe",
+      "approved_url": "https://sf-signals.kit.com/subscribe"
+    },
+    "fr": {
+      "url": "https://sf-signals.kit.com/inscription",
+      "verified_url": null,
+      "approved_url": "https://sf-signals.kit.com/inscription"
+    }
   },
   "privacy": {
     "paragraphs": {

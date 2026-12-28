@@ -14,7 +14,10 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://sfsignals.com/"
-SIGNUP = "https://site-fixture.kit.com/test-page"
+SIGNUP = {
+    "en": "https://sf-signals.kit.com/subscribe",
+    "fr": "https://sf-signals.kit.com/inscription",
+}
 
 
 def write(path, data):
@@ -22,9 +25,10 @@ def write(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
-def fingerprint(folder):
+def fingerprint(folder, *, public_only=False):
     return {f.relative_to(folder): hashlib.sha256(f.read_bytes()).digest()
-            for f in folder.rglob("*") if f.is_file()}
+            for f in folder.rglob("*") if f.is_file()
+            and (not public_only or not f.relative_to(folder).parts[0].startswith((".", "_")))}
 
 
 def link(title, url):
@@ -49,7 +53,7 @@ class Site(unittest.TestCase):
         self.config = self.root / "_sitegen/site.json"
         self.letters = self.root / "_sitegen/letters"
         self.letters.mkdir(exist_ok=True)
-        self.site = {"canonical": None, "kit": kit(None), "letters": [],
+        self.site = {"canonical": None, "kit": {}, "letters": [],
                      "privacy": {"paragraphs": [], "approved_sha256": None}}
 
     def run_build(self, mode="release", error=None, args=()):
@@ -65,7 +69,7 @@ class Site(unittest.TestCase):
 
     def authorize_fixture(self):
         self.site["canonical"] = BASE
-        self.site["kit"] = kit(SIGNUP)
+        self.site["kit"] = {lang: kit(url) for lang, url in SIGNUP.items()}
         self.site["privacy"]["paragraphs"] = {
             "en": ["## Privacy terms", "Example notice.", "A & B."],
             "fr": ["## Vos droits", "Exemple de notice."],
@@ -85,6 +89,35 @@ class Site(unittest.TestCase):
 
     def read(self, name="index.html"):
         return (self.release / name).read_text(encoding="utf-8")
+
+    def assert_pages(self, *slugs):
+        routes = ["", "privacy/"]
+        if slugs:
+            routes += ["archive/"] + [f"letters/{slug}/" for slug in slugs]
+        routes = [prefix + route for prefix in ("", "fr/") for route in routes]
+        self.assertCountEqual(
+            [path.relative_to(self.release).as_posix() for path in self.release.rglob("*.html")],
+            ["404.html"] + [route + "index.html" for route in routes],
+        )
+        sitemap = ElementTree.fromstring(self.read("sitemap.xml"))
+        self.assertCountEqual([loc.text for loc in sitemap.findall(".//{*}loc")],
+                              [BASE + route for route in routes])
+
+    def assert_actions(self, tree, languages):
+        for lang, prefix in (("en", ""), ("fr", "fr/")):
+            for path in [""] + ["letters/" + issue["slug"] + "/" for issue in self.site["letters"]]:
+                html = (tree / prefix / path / "index.html").read_text()
+                urls = re.findall(r'<a class="subscribe" href="([^"]+)"', html)
+                self.assertEqual(urls, [SIGNUP[lang]] if lang in languages else [], prefix + path)
+                if lang not in languages:
+                    self.assertNotIn(".kit.com", html)
+                    self.assertNotIn('class="subscribe"', html)
+
+    def assert_blocked(self, reason, enabled=()):
+        for mode in ("release", "check-pages"):
+            self.run_build(mode, error=reason)
+        self.run_build("preview")
+        self.assert_actions(self.preview, enabled)
 
     def test_pages_exclusions_and_local_typography(self):
         excludes = (ROOT / "_config.yml").read_text()
@@ -111,10 +144,10 @@ class Site(unittest.TestCase):
         log = self.run_build("preview")
         self.assertIn("Kit", log)
         self.assertIn("privacy", log)
-        for name in ("index.html", "privacy/index.html", "fr/privacy/index.html", "404.html"):
+        for name in ("index.html", "fr/index.html", "privacy/index.html", "fr/privacy/index.html", "404.html"):
             page = (self.preview / name).read_text()
             self.assertIn("noindex", page)
-            self.assertNotIn("Subscribe to", page)
+            self.assertNotIn('class="subscribe"', page)
             self.assertNotIn('rel="canonical"', page)
         home = (self.preview / "index.html").read_text()
         self.assertIn('href="privacy/index.html"', home)
@@ -129,16 +162,20 @@ class Site(unittest.TestCase):
         self.authorize_fixture()
         self.run_build()
         self.assertEqual((self.root / "CNAME").read_bytes(), (self.release / "CNAME").read_bytes())
-        self.assertEqual(self.read().count(f'href="{SIGNUP}"'), 1)
+        self.assert_pages()
+        self.assert_actions(self.release, ["en", "fr"])
         self.assertIn("A &amp; B.", self.read("privacy/index.html"))
         for part in ("letters", "archive"):
             self.assertFalse((self.release / part).exists())
             self.assertNotIn(f"/{part}/", self.read())
             self.assertNotIn(f"/{part}/", self.read("sitemap.xml"))
         self.assertNotIn("jdcollard.com/notes", self.read())
-        image = (self.release / "assets/share.png").read_bytes()
-        self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertEqual(struct.unpack(">II", image[16:24]), (1200, 630))
+        cards = [(self.release / "assets" / name).read_bytes()
+                 for name in ("share.png", "share-fr.png")]
+        self.assertNotEqual(*cards)
+        for image in cards:
+            self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", image[16:24]), (1200, 630))
         self.assertEqual(self.read("assets/signal.svg").count("<path "), 75)
 
     def test_order_and_removal_in_same_output(self):
@@ -149,7 +186,19 @@ class Site(unittest.TestCase):
         self.assertIn("Test alpha &amp; sample", self.read())
         b = self.add("beta", "2024-02-29")
         self.run_build()
+        self.assert_pages("alpha", "beta")
         self.assertIn("Test beta", self.read())
+        french = self.read("fr/index.html")
+        self.assertIn('href="/fr/archive/"', french)
+        self.assertIn('class="story" href="/fr/letters/beta/"', french)
+        self.assertIn("Essai beta", french)
+        self.assertIn("Numéro beta", french)
+        self.assertIn("29 février 2024", french)
+        self.assertNotIn("alpha", french)
+        fr_archive = self.read("fr/archive/index.html")
+        self.assertLess(fr_archive.index("Essai beta"), fr_archive.index("Essai alpha"))
+        self.assertIn("29 février 2024", fr_archive)
+        self.assertNotIn("Test beta", fr_archive)
         self.assertNotIn("Test alpha", self.read())
         archive = self.read("archive/index.html")
         self.assertLess(archive.index("Test beta"), archive.index("Test alpha"))
@@ -168,6 +217,10 @@ class Site(unittest.TestCase):
         self.assertNotIn("alpha", self.read("archive/index.html"))
         self.site["letters"].clear()
         self.run_build()
+        self.assert_pages()
+        self.assertNotIn("/archive/", self.read("fr/index.html"))
+        self.assertNotIn('class="story"', self.read("fr/index.html"))
+        self.assertFalse((self.release / "fr/archive").exists())
         self.assertFalse((self.release / "archive").exists())
         self.assertFalse((self.release / "letters").exists())
         self.assertFalse((self.release / "fr/letters").exists())
@@ -186,16 +239,25 @@ class Site(unittest.TestCase):
             self.assertNotRegex(html, r"<(form|script|input|iframe)\b|Private preview|\.preview")
             lang = "fr" if route.startswith("fr/") else "en"
             self.assertIn(f'<html lang="{lang}">', html)
-            self.assertIn(f'content="{BASE}assets/share.png"', html)
+            card = "share-fr.png" if lang == "fr" else "share.png"
+            self.assertIn(f'property="og:image" content="{BASE}assets/{card}"', html)
+            locale = "fr_FR" if lang == "fr" else "en_US"
+            self.assertIn(f'property="og:locale" content="{locale}"', html)
+            alt = "Créer avec l’IA" if lang == "fr" else "Letters on building with AI"
+            self.assertIn(f'property="og:image:alt" content="SF Signals. {alt}', html)
             title = re.search(r"<title>(.*?)</title>", html)[1]
             desc = re.search(r'<meta name="description" content="(.*?)"', html)[1]
+            self.assertIn(f'property="og:title" content="{title}"', html)
+            self.assertIn(f'property="og:description" content="{desc}"', html)
             self.assertNotIn(title, titles)
             self.assertNotIn(desc, descriptions)
             titles.add(title)
             descriptions.add(desc)
             if path.name == "404.html":
                 self.assertIn("noindex", html)
-                self.assertIn('href="/"', html)
+                self.assertIn('lang="en" href="/"', html)
+                self.assertIn('lang="fr" href="/fr/"', html)
+                self.assertNotIn('rel="alternate"', html)
                 self.assertNotIn('rel="canonical"', html)
                 route = "letters/unknown/missing-page"
             else:
@@ -294,6 +356,19 @@ class Site(unittest.TestCase):
             write(path, {**data, "notes": [link("Test", url)]})
             self.run_build(error="permalink")
 
+    def test_shared_sources_cannot_bypass_signup_controls(self):
+        self.authorize_fixture()
+        self.add()
+        path = self.letters / "alpha.json"
+        data = json.loads(path.read_text())
+        for address in (*SIGNUP.values(), SIGNUP["fr"] + "?from=notes"):
+            with self.subTest(address=address):
+                write(path, {**data, "references": [link("Signup", address)]})
+                self.run_build(error="HTTPS")
+                self.site["kit"]["fr"]["verified_url"] = None
+                self.run_build("preview", error="HTTPS")
+                self.site["kit"]["fr"]["verified_url"] = SIGNUP["fr"]
+
     def test_duplicates_report_both_files_before_writing(self):
         self.authorize_fixture()
         self.add()
@@ -339,18 +414,69 @@ class Site(unittest.TestCase):
 
     def test_kit_url_must_be_public_and_exact(self):
         self.authorize_fixture()
-        for url in ("http://sample.kit.com/page", "https://app.kit.com/landing-pages/123/edit",
-                    "https://app.kit.com/form", "https://a.kit.com/preview", "https://localhost/a",
-                    "https://user@sample.kit.com/form", SIGNUP + "?preview=1", SIGNUP + "/edit",
-                    "https://a.kit.com.bad.test/path", "https://a.kit.com/%2Fedit"):
-            with self.subTest(url=url):
-                self.site["kit"] = kit(url)
-                self.run_build(error="Kit")
+        url = SIGNUP["en"]
+        for invalid in ("http://sample.kit.com/page", "https://app.kit.com/landing-pages/123/edit",
+                        "https://app.kit.com/form", "https://a.kit.com/preview", "https://localhost/a",
+                        "https://user@sample.kit.com/form", url + "?preview=1", url + "/edit",
+                        "https://a.kit.com.bad.test/path", "https://a.kit.com/%2Fedit",
+                        "https://sf-signals.kit.com/agent", "https://site-fixture.kit.com/test-page"):
+            with self.subTest(url=invalid):
+                self.site["kit"]["en"] = kit(invalid)
+                self.run_build(error="Kit URL (EN)")
         for key in ("url", "verified_url", "approved_url"):
-            self.site["kit"] = {**kit(SIGNUP), key: SIGNUP + "changed"}
-            self.run_build(error="Kit")
-        self.run_build("preview")
-        self.assertNotIn("kit.com", (self.preview / "index.html").read_text())
+            for value in (url + "changed", None, "", 42, [url], {"url": url}):
+                with self.subTest(key=key, value=value):
+                    self.site["kit"]["en"] = {**kit(url), key: value}
+                    self.run_build(error="Kit URL (EN)")
+            self.site["kit"]["en"] = kit(url)
+            del self.site["kit"]["en"][key]
+            self.assert_blocked("Kit URL (EN)", ["fr"])
+
+    def test_missing_swapped_duplicate_and_private_destinations(self):
+        source = ROOT / "_sitegen/site.json"
+        original = source.read_bytes()
+        self.authorize_fixture()
+        self.add()
+        self.run_build()
+        shutil.copytree(self.release, self.root, dirs_exist_ok=True)
+        self.run_build("check-pages")
+        before = fingerprint(self.release)
+        public = fingerprint(self.root, public_only=True)
+        en, fr = kit(SIGNUP["en"]), kit(SIGNUP["fr"])
+        cases = [
+            (None, []), ([], []), ({}, []),
+            ({"en": en}, ["en"]), ({"fr": fr}, ["fr"]),
+            ({"en": en, "fr": None}, ["en"]), ({"en": 12, "fr": fr}, ["fr"]),
+            ({"en": en, "fr": {**fr, "verified_url": None}}, ["en"]),
+            ({"en": en, "fr": kit("https://app.kit.com/preview")}, ["en"]),
+            ({"en": en, "fr": en}, ["en"]), ({"en": fr, "fr": fr}, ["fr"]),
+            ({"en": {**en, "url": fr["url"]}, "fr": {**fr, "url": en["url"]}}, []),
+            ({"en": fr, "fr": en}, []),
+        ]
+        for record, enabled in cases:
+            with self.subTest(kit=record):
+                self.site["kit"] = record
+                self.assert_blocked("Kit URL", enabled)
+                self.assertEqual(fingerprint(self.release), before)
+                self.assertEqual(fingerprint(self.root, public_only=True), public)
+        del self.site["kit"]
+        self.assert_blocked("Kit URL")
+        self.assertEqual(fingerprint(self.release), before)
+        self.assertEqual(fingerprint(self.root, public_only=True), public)
+
+        self.assertEqual(source.read_bytes(), original)
+
+    def test_pending_french_url_in_preview(self):
+        self.authorize_fixture()
+        self.site["kit"]["fr"]["verified_url"] = None
+        self.add()
+        self.assert_blocked("Kit URL (FR)", ["en"])
+        en = (self.preview / "index.html").read_text()
+        fr = (self.preview / "fr/index.html").read_text()
+        self.assertIn("Subscribe in English", en)
+        self.assertIn("reste à vérifier", fr)
+        for path in self.preview.rglob("*.html"):
+            self.assertNotIn(SIGNUP["fr"], path.read_text())
 
     def test_local_review_never_enables_signup_or_overrides_public_text(self):
         self.authorize_fixture()
@@ -361,7 +487,7 @@ class Site(unittest.TestCase):
         self.run_build("preview", args=args)
         self.assertIn("<h2>Droit &amp; accès</h2>", (self.preview / "fr/privacy/index.html").read_text())
         self.assertIn("My &lt;script&gt;", (self.preview / "privacy/index.html").read_text())
-        self.assertNotIn(SIGNUP, (self.preview / "index.html").read_text())
+        self.assert_actions(self.preview, [])
         for mode in ("release", "privacy-digest", "check-pages"):
             self.run_build(mode, error="preview only", args=args)
         self.run_build()
@@ -377,37 +503,60 @@ class Site(unittest.TestCase):
         for lang in ("fr", "en"):
             self.authorize_fixture()
             self.site["privacy"]["paragraphs"][lang][1] += " changed"
-            self.run_build(error="privacy")
-            self.run_build("preview")
-            self.assertNotIn(SIGNUP, (self.preview / "index.html").read_text())
-            self.assertNotIn("changed", (self.preview / "fr/privacy/index.html").read_text())
+            self.assert_blocked("privacy")
+            for path in ("privacy/index.html", "fr/privacy/index.html"):
+                self.assertNotIn("changed", (self.preview / path).read_text())
             self.site["privacy"]["paragraphs"][lang] = []
             self.site["privacy"]["approved_sha256"] = self.run_build("privacy-digest")
             self.run_build(error="privacy")
 
-    def test_paired_issues_and_privacy(self):
+    def test_paired_navigation(self):
         self.authorize_fixture()
-        self.add()
+        note = "https://www.jdcollard.com/notes/test-note/"
+        self.add(notes=[link("Example", note)])
         self.run_build()
-        for pair in ("privacy/", "letters/alpha/"):
-            english = self.read(pair + "index.html")
-            french = self.read("fr/" + pair + "index.html")
-            self.assertIn(f'href="/fr/{pair}">Lire en français</a>', english)
-            self.assertIn(f'href="/{pair}">Read in English</a>', french)
-            for page in (english, french):
-                for lang, path in (("en", pair), ("fr", "fr/" + pair)):
-                    self.assertIn(f'rel="alternate" hreflang="{lang}" href="{BASE}{path}"', page)
+        self.run_build("preview")
+        self.assert_actions(self.release, ["en", "fr"])
+        self.assert_actions(self.preview, ["en", "fr"])
+        for pair in ("", "archive/", "privacy/", "letters/alpha/"):
+            for lang, prefix, alt, other in (("en", "", "fr", "fr/"), ("fr", "fr/", "en", "")):
+                path = prefix + pair + "index.html"
+                html = self.read(path)
+                self.assertEqual(html.count('rel="alternate"'), 2)
+                for code, target in (("en", pair), ("fr", "fr/" + pair)):
+                    self.assertIn(f'rel="alternate" hreflang="{code}" href="{BASE}{target}"', html)
+                self.assertIn(f'class="logo" href="/{prefix}"', html)
+                self.assertIn(f'href="/{prefix}archive/"', html)
+                self.assertIn(f'href="/{prefix}privacy/"', html)
+                self.assertNotIn(f'href="/{other}privacy/"', html.split("<footer>")[1])
+                self.assertIn(f'hreflang="{alt}" href="/{other}{pair}">{alt.upper()}</a>', html)
+                self.assertEqual(html.count('aria-current="page"'), 1)
+                self.assertIn(f'<span lang="{lang}" aria-current="page">{lang.upper()}</span>', html)
+                self.assertEqual(len(re.findall(r'<a [^>]+hreflang=', html)), 1)
+                self.assertNotIn('class="editions"', html)
+                page = self.preview / path
+                body = page.read_text()
+                alternate = re.search(r'<a [^>]+hreflang="(?:en|fr)" href="([^"]+)"', body)[1]
+                self.assertEqual((page.parent / alternate).resolve(), self.preview / other / pair / "index.html")
+                for attr in re.findall(r'(?:href|src)="(.*?)"', body):
+                    if not attr.startswith(("https://", "#")):
+                        self.assertFalse(attr.startswith("/"))
+                        self.assertTrue((page.parent / attr).is_file(), (path, attr))
+
+        french = self.read("fr/letters/alpha/index.html")
         self.assertIn('datetime="2023-01-03">3 janvier 2023', french)
         self.assertIn("Texte en français.", french)
         self.assertIn("https://example.org/study", french)
+        self.assertIn("Notes intégrales (en anglais)", french)
+        self.assertIn(note, french)
         self.assertIn("Par Jean-David Collard, PhD", french)
-        self.assertNotIn("Texte en français.", english)
-        self.run_build("preview")
-        for path in ("privacy", "fr/privacy", "letters/alpha", "fr/letters/alpha"):
-            page = self.preview / path / "index.html"
-            target = path.removeprefix("fr/") if path.startswith("fr/") else "fr/" + path
-            link = re.search(r'<a [^>]+hreflang="(?:en|fr)" href="([^"]+)"', page.read_text())[1]
-            self.assertEqual((page.parent / link).resolve(), self.preview / target / "index.html")
+        self.assertIn('class="back" href="/fr/archive/"', french)
+        self.assertNotIn("Texte en français.", self.read("letters/alpha/index.html"))
+        home = self.read("fr/index.html")
+        self.assertIn("Je m’abonne en français", home)
+        self.assertIn("Créer <em>avec l’IA</em>", home)
+        self.assertIn("Chaque mois, je fais le lien", home)
+        self.assertIn('src="../assets/signal.svg"', (self.preview / "fr/index.html").read_text())
 
     def test_incomplete_translation_leaves_release_unchanged(self):
         self.authorize_fixture()
@@ -420,16 +569,14 @@ class Site(unittest.TestCase):
     def test_domain_and_exact_notice_required(self):
         self.authorize_fixture()
         self.site["canonical"] = "https://www.sfsignals.com/"
-        self.run_build(error="canonical")
+        self.assert_blocked("canonical")
         self.site["canonical"] = BASE
         for paragraphs in ([], ["New"], ["Example notice.", "A & B. "]):
             self.site["privacy"]["paragraphs"] = paragraphs
-            self.run_build(error="privacy")
-            self.run_build("preview")
-            self.assertNotIn(SIGNUP, (self.preview / "index.html").read_text())
+            self.assert_blocked("privacy")
         self.authorize_fixture()
         (self.root / "CNAME").write_text("example.org")
-        self.run_build(error="CNAME")
+        self.assert_blocked("CNAME")
 
     def test_pages_check_requires_current_approvals_and_exact_root(self):
         self.run_build("check-pages", error="Release blocked")
@@ -441,7 +588,7 @@ class Site(unittest.TestCase):
         (self.root / "index.html").write_text("Private preview.")
         self.run_build("check-pages", error="out of date index.html")
         self.assertEqual((self.root / "index.html").read_text(), "Private preview.")
-        self.site["kit"]["url"] = None
+        self.site["kit"]["en"]["url"] = None
         self.run_build("check-pages", error="Release blocked")
 
     def test_pages_check_detects_stale_pages_even_after_release_rebuilt(self):
@@ -455,6 +602,8 @@ class Site(unittest.TestCase):
         shutil.copytree(self.release, self.root, dirs_exist_ok=True)
         failure = self.run_build("check-pages", error="unexpected letters/alpha/index.html")
         self.assertIn("unexpected archive/index.html", failure)
+        self.assertIn("unexpected fr/archive/index.html", failure)
+        self.assertIn("unexpected fr/letters/alpha/index.html", failure)
 
     def test_foreign_output_is_preserved(self):
         self.authorize_fixture()

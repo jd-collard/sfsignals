@@ -33,22 +33,12 @@ class Layout(unittest.TestCase):
         self.check_layout("preview")
 
     def test_bilingual_pages(self):
-        # Exercise both file-relative and domain-root links without real subscriptions or issues.
+        # Only the disposable copy simulates two public verifications.
         source = self.checkout / "_sitegen"
         config = source / "site.json"
-        url = "https://site-fixture.kit.com/test-page"
-        site = {
-            "canonical": "https://sfsignals.com/",
-            "kit": dict.fromkeys(("url", "verified_url", "approved_url"), url),
-            "privacy": {"paragraphs": {
-                "en": ["## Your data", "Sample notice."],
-                "fr": ["## Vos données", "Exemple de notice."],
-            }, "approved_sha256": None},
-            "letters": [{"file": "test.json", "slug": "test", "date": "2025-01-02"}],
-        }
-        config.write_text(json.dumps(site), encoding="utf-8")
-        site["privacy"]["approved_sha256"] = self.build("privacy-digest")
-        config.write_text(json.dumps(site), encoding="utf-8")
+        site = json.loads(config.read_text(encoding="utf-8"))
+        for record in site["kit"].values():
+            record["verified_url"] = record["url"]
         (source / "letters").mkdir(exist_ok=True)
         reference = "https://example.org/study"
         issue = {
@@ -56,15 +46,20 @@ class Layout(unittest.TestCase):
             "fr": {"title": "Numéro d’essai", "summary": "Résumé", "paragraphs": ["Texte d’essai."]},
             "references": [{"title": "Test", "url": reference, "verified_url": reference}],
         }
-        (source / "letters/test.json").write_text(json.dumps(issue), encoding="utf-8")
-        for mode in ("preview", "release"):
-            with self.subTest(mode=mode):
-                self.build(mode)
-                tree = self.checkout / ("." + mode)
-                for prefix in ("", "fr"):
-                    for route in ("privacy", "letters/test"):
-                        self.assertTrue((tree / prefix / route / "index.html").is_file())
-                self.check_layout(mode)
+        entries = []
+        for slug, day in (("alpha", "2025-01-02"), ("beta", "2025-02-01")):
+            entries.append({"file": slug + ".json", "slug": slug, "date": day})
+            (source / "letters" / (slug + ".json")).write_text(json.dumps(issue), encoding="utf-8")
+
+        for issues, count in (([], 5), (entries, 11), ([], 5)):
+            site["letters"] = issues
+            config.write_text(json.dumps(site), encoding="utf-8")
+            for mode in ("preview", "release"):
+                with self.subTest(mode=mode, count=count):
+                    self.build(mode)
+                    tree = self.checkout / ("." + mode)
+                    self.assertEqual(len(list(tree.rglob("*.html"))), count)
+                    self.check_layout(mode)
 
 
 if __name__ == "__main__":

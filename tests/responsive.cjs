@@ -8,6 +8,11 @@ const { chromium } = require('playwright');
 const [, , site, screenshots] = process.argv;
 assert(site, 'Usage: node tests/responsive.cjs <site-directory> [external-screenshot-directory]');
 const root = fs.realpathSync(site);
+// Count against the source manifest, never the pages that happened to be emitted.
+const checkout = fs.existsSync(path.join(root, '_sitegen/site.json')) ? root : path.dirname(root);
+const manifest = JSON.parse(fs.readFileSync(path.join(checkout, '_sitegen/site.json'), 'utf8'));
+const slugs = manifest.letters.sort((a, b) => b.date.localeCompare(a.date) ||
+  (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)).map(issue => issue.slug);
 const origin = 'https://sfsignals.com';
 const missing = '/letters/unavailable/nested/page.html';
 const views = [
@@ -42,16 +47,69 @@ function localFile(url) {
 
 async function checkLanguage(page, pathname) {
   const french = pathname.startsWith('/fr/');
-  assert.equal(await page.locator('html').getAttribute('lang'), french ? 'fr' : 'en');
+  const lang = french ? 'fr' : 'en';
+  const prefix = french ? '/fr' : '';
+  assert.equal(await page.locator('html').getAttribute('lang'), lang);
+  const localTarget = async (link, expected) => {
+    assert(await link.isVisible(), 'Missing visible link to ' + expected);
+    const href = await link.getAttribute('href');
+    assert.equal(localFile(new URL(href, page.url())), localFile(new URL(expected, origin)));
+  };
+
+  if (pathname === missing) {
+    await localTarget(page.locator('main a[lang="en"]'), '/');
+    await localTarget(page.locator('main a[lang="fr"]'), '/fr/');
+    return;
+  }
+
+  const nav = page.locator('header nav.languages');
+  assert.equal(await nav.locator('a').count(), 1);
+  assert.equal(await page.locator('a[hreflang]').count(), 1);
+  const current = nav.locator('span[aria-current="page"]');
+  assert(await current.isVisible());
+  assert.equal(await current.innerText(), lang.toUpperCase());
+  assert.equal(await current.evaluate(el => el.tabIndex), -1);
+  const alt = french ? 'en' : 'fr';
   const counterpart = french ? pathname.slice(3) : '/fr' + pathname;
-  if (!french && !fs.existsSync(path.join(root, counterpart, 'index.html'))) return;
-  const lang = french ? 'en' : 'fr';
-  const link = page.locator(`main a[hreflang="${lang}"][lang="${lang}"]:visible`);
-  assert.equal(await link.count(), 1, 'Expected one language switch');
-  assert.equal((await link.innerText()).trim(), french ? 'Read in English' : 'Lire en français');
+  const link = nav.getByRole('link', { name: french ? 'English' : 'Français', exact: true });
+  await localTarget(link, counterpart);
+  assert.equal(await link.innerText(), alt.toUpperCase());
+  assert.equal(await link.getAttribute('lang'), alt);
+  assert.equal(await link.getAttribute('hreflang'), alt);
   const preview = !(await page.locator('link[rel="canonical"]').count());
   const expected = preview ? path.posix.relative(pathname, counterpart + 'index.html') : counterpart;
-  assert.equal(await link.getAttribute('href'), expected, 'Link should point to the same item');
+  assert.equal(await link.getAttribute('href'), expected);
+
+  assert(await page.locator('header .freq').isVisible(), 'Missing monthly frequency');
+  await localTarget(page.locator('header .logo'), prefix + '/');
+  const footer = page.locator('footer');
+  assert.equal(await footer.locator('a:not([href^="https://"])').count(), 1);
+  await localTarget(footer.getByRole('link', { name: french ? 'Confidentialité' : 'Privacy' }),
+    prefix + '/privacy/');
+
+  const archive = page.locator('header .links a');
+  if (slugs.length) await localTarget(archive, prefix + '/archive/');
+  else assert.equal(await archive.count(), 0);
+
+  const route = pathname.slice(prefix.length);
+  const cards = page.locator('a.story');
+  const expectedCards = route === '/' ? slugs.slice(0, 1) : route === '/archive/' ? slugs : [];
+  assert.equal(await cards.count(), expectedCards.length);
+  for (const [i, slug] of expectedCards.entries()) {
+    await localTarget(cards.nth(i), prefix + '/letters/' + slug + '/');
+  }
+  if (route.startsWith('/letters/')) {
+    await localTarget(page.locator('main a.back'), prefix + '/archive/');
+  }
+  const action = page.locator('a.subscribe');
+  if ((route === '/' || route.startsWith('/letters/')) && (!preview || await action.count())) {
+    assert.equal(await action.count(), 1);
+    assert(await action.isVisible());
+    assert.equal(await action.getAttribute('href'),
+      'https://sf-signals.kit.com/' + (french ? 'inscription' : 'subscribe'));
+  } else {
+    assert.equal(await action.count(), 0);
+  }
 }
 
 async function checkPage(context, pathname, label, width, height) {
@@ -88,14 +146,6 @@ async function checkPage(context, pathname, label, width, height) {
     assert.deepEqual(metrics.fonts, []);
 
     await checkLanguage(page, pathname);
-    if (fs.existsSync(path.join(root, 'fr/privacy/index.html'))) {
-      for (const label of ['Privacy', 'Confidentialité']) {
-        const link = page.locator('footer').getByRole('link', { name: label, exact: true });
-        assert(await link.isVisible(), 'Missing footer link: ' + label);
-        const target = label === 'Privacy' ? '/privacy/' : '/fr/privacy/';
-        assert.equal(localFile(new URL(await link.getAttribute('href'), page.url())), localFile(new URL(target, origin)));
-      }
-    }
     const links = await page.locator('a[href]:visible').evaluateAll(nodes => nodes.map(a => a.href));
     assert(links.length, 'No navigation links');
     if (pathname !== missing) assert(links.includes('https://www.jdcollard.com/'), 'Missing author link');
@@ -139,14 +189,15 @@ async function checkPage(context, pathname, label, width, height) {
 }
 
 async function main() {
-  const pages = ['/', missing];
-  if (fs.existsSync(path.join(root, 'archive/index.html'))) pages.push('/archive/');
+  const pages = [missing];
   for (const prefix of ['', '/fr']) {
-    if (fs.existsSync(path.join(root, prefix, 'privacy/index.html'))) pages.push(prefix + '/privacy/');
+    pages.push(prefix + '/', prefix + '/privacy/');
+    const archive = prefix + '/archive/';
+    assert.equal(fs.existsSync(path.join(root, archive, 'index.html')), slugs.length > 0, archive);
+    if (slugs.length) pages.push(archive);
     const letters = path.join(root, prefix, 'letters');
-    if (fs.existsSync(letters)) {
-      for (const slug of fs.readdirSync(letters).sort()) pages.push(prefix + '/letters/' + slug + '/');
-    }
+    assert.deepEqual(fs.existsSync(letters) ? fs.readdirSync(letters).sort() : [], [...slugs].sort());
+    for (const slug of slugs) pages.push(prefix + '/letters/' + slug + '/');
   }
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined,

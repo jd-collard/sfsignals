@@ -15,7 +15,7 @@
   <meta property="og:image" content="$image">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SF Signals. Letters on building with AI. By Jean-David Collard, PhD.">
+  <meta property="og:image:alt" content="$share_alt">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="$assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="$assets/site.css">
@@ -24,7 +24,8 @@
   <a class="skip" href="#main">$skip</a>
   <header class="top">
     <a class="logo" href="$home" aria-label="$home_label"><img src="$assets/mark.svg" width="36" height="36" alt="">SF Signals</a>
-    <div class="links">$archive<span class="marker freq">$frequency</span></div>
+    <div class="links"><span class="marker freq">$frequency</span>$archive</div>
+    $switch
   </header>
   <main id="main">$body</main>
   <aside class="bio" aria-label="$author_label">
@@ -36,7 +37,7 @@
   </aside>
   <footer>
     <span>© Jean-David Collard</span>
-    <div class="legal"><a href="$privacy" lang="en">Privacy</a><a href="$privacy_fr" lang="fr">Confidentialité</a><a href="https://www.jdcollard.com/">jdcollard.com <span aria-hidden="true">↗</span></a></div>
+    <div class="legal"><a href="$privacy">$privacy_label</a><a href="https://www.jdcollard.com/">jdcollard.com <span aria-hidden="true">↗</span></a></div>
   </footer>
   $status
 </body>

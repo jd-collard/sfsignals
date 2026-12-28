@@ -9,11 +9,11 @@ from zoneinfo import ZoneInfo
 
 ORIGIN = "https://sfsignals.com"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-KIT = re.compile(
-    r"https://(?P<account>[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)"
-    r"\.(?:kit\.com|ck\.page)/(?P<page>[a-zA-Z0-9_-]+)/?"
-)
-PRIVATE = {"app", "admin", "api", "dashboard", "login", "edit", "preview", "www"}
+# Fixed independently of the manifest so even a pair of swapped approvals fails.
+KIT_URLS = {
+    "en": "https://sf-signals.kit.com/subscribe",
+    "fr": "https://sf-signals.kit.com/inscription",
+}
 
 
 def read_json(path):
@@ -46,8 +46,8 @@ def complete_notice(paragraphs):
         if not isinstance(blocks, list) or not blocks:
             return False
         for block in blocks:
-            if text(block).startswith("## "):
-                text(block[3:])
+            if not isinstance(block, str) or not block.removeprefix("## ").strip():
+                return False
         if not any(not block.startswith("## ") for block in blocks):
             return False
     return True
@@ -79,25 +79,29 @@ def review_notice(path):
     return {lang: notice[lang] for lang in ("en", "fr")}
 
 
-def approvals(site):
-    missing = []
-    if site["canonical"] != ORIGIN + "/":
-        missing.append("canonical domain confirmation")
-    kit = site["kit"]
-    url = kit["url"]
-    match = KIT.fullmatch(url) if isinstance(url, str) else None
-    if not (match and PRIVATE.isdisjoint(p.lower() for p in match.groups())
-            and url == kit["verified_url"] == kit["approved_url"]):
-        missing.append("verified and approved public Kit URL")
-        url = None
+def approvals(site, cname):
+    """Return only usable links. The domain and both notices guard both editions."""
+    missing = {}
+    if site.get("canonical") != ORIGIN + "/" or cname.strip() != b"sfsignals.com":
+        missing["domain"] = "canonical domain confirmation or matching CNAME"
 
-    privacy = site["privacy"]
-    paragraphs = privacy["paragraphs"]
-    if not complete_notice(paragraphs) or privacy_digest(paragraphs) != privacy["approved_sha256"]:
-        missing.append("approved privacy notice")
+    privacy = site.get("privacy")
+    paragraphs = privacy.get("paragraphs") if isinstance(privacy, dict) else None
+    if not complete_notice(paragraphs) or privacy_digest(paragraphs) != privacy.get("approved_sha256"):
+        missing["privacy"] = "approved privacy notice"
         paragraphs = {}
-    # Even a verified Kit URL must not collect sign-ups without its notice.
-    return (None if missing else url), paragraphs, missing
+
+    kit = site.get("kit")
+    urls = {}
+    for lang, expected in KIT_URLS.items():
+        record = kit.get(lang) if isinstance(kit, dict) else None
+        if not isinstance(record, dict) or not all(
+            record.get(key) == expected for key in ("url", "verified_url", "approved_url")
+        ):
+            missing[lang] = f"verified and approved public Kit URL ({lang.upper()})"
+        elif "domain" not in missing and "privacy" not in missing:
+            urls[lang] = expected
+    return urls, paragraphs, missing
 
 
 def links(rows, *, notes):
@@ -114,7 +118,7 @@ def links(rows, *, notes):
                 or re.search(r"[\s\\\x00-\x1f\x7f]", url) or "." not in parts.hostname
                 or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", parts.hostname)
                 or parts.hostname.endswith((".local", ".internal", ".localhost", ".localdomain"))
-                or parts.hostname in {"app.kit.com", "app.convertkit.com"}):
+                or parts.hostname in {"app.kit.com", "app.convertkit.com", "sf-signals.kit.com"}):
             raise ValueError("Expected a verified public HTTPS reference")
         if notes:
             if (parts.hostname != "www.jdcollard.com" or parts.query or parts.fragment
