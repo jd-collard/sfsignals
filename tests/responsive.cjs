@@ -40,6 +40,20 @@ function localFile(url) {
   return file;
 }
 
+async function checkLanguage(page, pathname) {
+  const french = pathname.startsWith('/fr/');
+  assert.equal(await page.locator('html').getAttribute('lang'), french ? 'fr' : 'en');
+  const counterpart = french ? pathname.slice(3) : '/fr' + pathname;
+  if (!french && !fs.existsSync(path.join(root, counterpart, 'index.html'))) return;
+  const lang = french ? 'en' : 'fr';
+  const link = page.locator(`main a[hreflang="${lang}"][lang="${lang}"]:visible`);
+  assert.equal(await link.count(), 1, 'Expected one language switch');
+  assert.equal((await link.innerText()).trim(), french ? 'Read in English' : 'Lire en français');
+  const preview = !(await page.locator('link[rel="canonical"]').count());
+  const expected = preview ? path.posix.relative(pathname, counterpart + 'index.html') : counterpart;
+  assert.equal(await link.getAttribute('href'), expected, 'Link should point to the same item');
+}
+
 async function checkPage(context, pathname, label, width, height) {
   const page = await context.newPage();
   const failures = [];
@@ -73,6 +87,15 @@ async function checkPage(context, pathname, label, width, height) {
     assert.deepEqual(metrics.images, []);
     assert.deepEqual(metrics.fonts, []);
 
+    await checkLanguage(page, pathname);
+    if (fs.existsSync(path.join(root, 'fr/privacy/index.html'))) {
+      for (const label of ['Privacy', 'Confidentialité']) {
+        const link = page.locator('footer').getByRole('link', { name: label, exact: true });
+        assert(await link.isVisible(), 'Missing footer link: ' + label);
+        const target = label === 'Privacy' ? '/privacy/' : '/fr/privacy/';
+        assert.equal(localFile(new URL(await link.getAttribute('href'), page.url())), localFile(new URL(target, origin)));
+      }
+    }
     const links = await page.locator('a[href]:visible').evaluateAll(nodes => nodes.map(a => a.href));
     assert(links.length, 'No navigation links');
     if (pathname !== missing) assert(links.includes('https://www.jdcollard.com/'), 'Missing author link');
@@ -117,11 +140,13 @@ async function checkPage(context, pathname, label, width, height) {
 
 async function main() {
   const pages = ['/', missing];
-  if (fs.existsSync(path.join(root, 'privacy/index.html'))) pages.push('/privacy/');
   if (fs.existsSync(path.join(root, 'archive/index.html'))) pages.push('/archive/');
-  const letters = path.join(root, 'letters');
-  if (fs.existsSync(letters)) {
-    for (const slug of fs.readdirSync(letters).sort()) pages.push('/letters/' + slug + '/');
+  for (const prefix of ['', '/fr']) {
+    if (fs.existsSync(path.join(root, prefix, 'privacy/index.html'))) pages.push(prefix + '/privacy/');
+    const letters = path.join(root, prefix, 'letters');
+    if (fs.existsSync(letters)) {
+      for (const slug of fs.readdirSync(letters).sort()) pages.push(prefix + '/letters/' + slug + '/');
+    }
   }
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined,

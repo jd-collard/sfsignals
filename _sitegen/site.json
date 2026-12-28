@@ -1,12 +1,15 @@
 {
-  "canonical": null,
+  "canonical": "https://sfsignals.com/",
   "kit": {
-    "url": null,
-    "verified_url": null,
-    "approved_url": null
+    "url": "https://sf-signals.kit.com/subscribe",
+    "verified_url": "https://sf-signals.kit.com/subscribe",
+    "approved_url": "https://sf-signals.kit.com/subscribe"
   },
   "privacy": {
-    "paragraphs": [],
+    "paragraphs": {
+      "en": [],
+      "fr": []
+    },
     "approved_sha256": null
   },
   "letters": []

@@ -1,6 +1,6 @@
 # SF Signals
 
-Monthly letters by Jean-David Collard, PhD, on building with AI. The original notes stay on [JD’s site](https://www.jdcollard.com/). Kit handles subscriptions and email. This static site has no browser scripts, subscriber database, runtime API or delivery credentials.
+One monthly letter in English and French by Jean-David Collard, PhD, on building with AI. The original notes stay on [JD’s site](https://www.jdcollard.com/). Kit handles subscriptions and email. This static site has no browser scripts, subscriber database, runtime API or delivery credentials.
 
 ## Local review
 
@@ -13,6 +13,12 @@ git diff --check HEAD
 ```
 
 Open [the private preview](.preview/index.html) from disk. Its relative links work on disk, except the custom 404 which intentionally uses root paths for nested URLs. Preview pages are marked noindex, carry a local status and omit CNAME and the sitemap. No signup link appears until all launch conditions pass. Always keep preview and release trees out of Git.
+
+For a bilingual notice awaiting approval, use a UTF-8 Markdown document outside this checkout. Give each language its own heading (`## English` and `## Français`), use `### ` for section headings and one paragraph per line. The following preview replaces the notice locally, always hides signup and never writes an approval. No other mode accepts the review file.
+
+```sh
+python3 -B _sitegen/build.py preview --review-notice /absolute/path/to/notice.md
+```
 
 With Node and Playwright installed, run the separate offline layout test below. It uses isolated headless Chromium and fulfills requests from local files without a server. Set `CHROMIUM_EXECUTABLE_PATH` if an existing Chromium shell is required. An optional second argument is a screenshot directory outside the checkout.
 
@@ -29,8 +35,8 @@ Keep all drafts, private URLs, approvals correspondence and contact details outs
 
 1. Once confirmed, set `canonical` to `https://sfsignals.com/`. Keep the existing root CNAME unchanged.
 2. Open the public Kit landing page in a signed-out session. Confirm the form and shared mailing list with the author. Enter the exact destination in `kit.url`, the publicly checked address in `kit.verified_url` and the address approved by the author in `kit.approved_url`. They must match. Only a public HTTPS page under a creator subdomain of kit.com or ck.page, with one page slug and no query or fragment, is supported. Never use an editor or preview URL.
-3. Put the approved English privacy text in `privacy.paragraphs` as an array of plain-text paragraphs. Run `python3 -B _sitegen/build.py privacy-digest`. Only after checking the exact wording against the author's approval, record the printed value in `privacy.approved_sha256`. Any text change requires another review. The digest covers the UTF-8 compact JSON array, including paragraph order.
-4. Testing confirmation email, unsubscribe, DNS, HTTPS and the reciprocal site link requires separate launch authorization. This generator performs none of those actions.
+3. After explicit approval, put the two exact texts in `privacy.paragraphs` as an object with `en` and `fr` arrays in that order. Use plain text, with `## ` at the start of each section heading. Run `python3 -B _sitegen/build.py privacy-digest`. Only after checking the exact wording against the author's approval, record the printed value in `privacy.approved_sha256`. Any text change requires another review. The digest covers the compact UTF-8 JSON object, including both languages, headings and paragraph order. A missing translation or a change to either text disables signup and blocks release.
+4. Before directing readers to Kit, check the page has one language choice, both privacy links and a working confirmation flow. Verify the actual tracking and consent settings, opt-out processing and retention practices against the published notice. A successful build only checks the local files. Live tests, account changes, DNS and publication need separate authorization.
 
 ## Add a web-approved letter
 
@@ -38,8 +44,9 @@ Use only text explicitly cleared for the public repository. Add a UTF-8 JSON fil
 
 | Field | Content |
 | --- | --- |
-| `title`, `summary` | Plain text, unique to this letter. Used for the listing, search and sharing. |
+| `title`, `summary` | English plain text, unique to this letter. Used for the listing, search and sharing. |
 | `paragraphs` | Non-empty array of plain-text paragraphs. HTML is escaped. |
+| `fr` | Required object with its own `title`, `summary` and non-empty `paragraphs` in French. Both editions share the same date, notes and references. |
 | `references` | Array of sources with `title`, public HTTPS `url` and the exact `verified_url` checked before publication. |
 | `notes` | Same fields for published originals at `https://www.jdcollard.com/notes/<slug>/`. |
 
@@ -51,9 +58,9 @@ Only the `letters` array in `_sitegen/site.json` controls publication. Add one e
 {"file": "example.json", "slug": "example", "date": "2025-01-31"}
 ```
 
-Use a path relative to the letters folder. No symlinks, absolute paths or parent traversal. Use lowercase ASCII letters, digits and single internal hyphens for the permanent slug. Enter the actual publication date in Paris. Future days are rejected. Each URL is `/letters/<slug>/`. Issues sort by descending date and then ascending slug. The latest one appears on the home page. The archive exists only when at least one issue is listed.
+Use a path relative to the letters folder. No symlinks, absolute paths or parent traversal. Use lowercase ASCII letters, digits and single internal hyphens for the permanent slug. Enter the actual publication date in Paris. Future days are rejected. One entry produces `/letters/<slug>/` and `/fr/letters/<slug>/` together. The English archive links to the English version. Each issue links directly to the other language and has its own canonical URL. Issues sort by descending date and then ascending slug. The latest one appears on the home page. The archive exists only when at least one issue is listed.
 
-For withdrawal, remove the entry and its public source file, rebuild and verify the home page, archive, letter directory and sitemap. Removing a page does not erase Git history. Do not keep unpublished content in the checkout.
+For withdrawal, remove the entry and its public source file, rebuild and verify the home page, archive, both letter directories and sitemap. Removing a page does not erase Git history. Do not keep unpublished content in the checkout.
 
 ## Local Pages release
 
@@ -65,7 +72,7 @@ A successful run produces a fresh, self-contained `.release/` from the asset all
 
 After a successful build, run `node tests/responsive.cjs .release` and review the diff. The destination is GitHub Pages at the root of the custom domain. The current repository serves the root of main, which does not automatically run this generator. No deployment happens on build.
 
-Only for a separately authorized deployment, work in a clean release branch. Compare the output against the root. Preserve the existing CNAME, assets, sources and configuration. Copy the generated top-level HTML, robots.txt, sitemap.xml, assets/signal.svg and privacy, archive and letters trees into their matching locations. Remove previously generated pages absent from the new output, including archive and letters when the last issue is removed. Review every removal. Do not commit the hidden build directories. Verify the actual files intended for Pages using a clean export of the staged tree. The check regenerates the expected pages in memory, revalidates the current approvals and rejects missing files, altered pages or stale issues. It never writes to the checkout.
+Only for a separately authorized deployment, work in a clean release branch. Compare the output against the root. Preserve the existing CNAME, assets, sources and configuration. Copy the generated top-level HTML, robots.txt, sitemap.xml, assets/signal.svg and the privacy, fr, archive and letters trees into their matching locations. Remove previously generated pages absent from the new output, including archive, letters and fr/letters when the last issue is removed. Preserve both privacy pages. Review every removal. Do not commit the hidden build directories. Verify the actual files intended for Pages using a clean export of the staged tree. The check regenerates the expected pages in memory, revalidates the current approvals and rejects missing files, altered pages or stale issues. It never writes to the checkout.
 
 ```sh
 candidate=$(mktemp -d)

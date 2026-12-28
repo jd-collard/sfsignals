@@ -39,7 +39,8 @@ class Site(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name).resolve()
+        self.folder = Path(temp.name).resolve()
+        self.root = self.folder / "site"
         for name in ("_sitegen", "assets"):
             shutil.copytree(ROOT / name, self.root / name)
         shutil.copyfile(ROOT / "CNAME", self.root / "CNAME")
@@ -51,9 +52,9 @@ class Site(unittest.TestCase):
         self.site = {"canonical": None, "kit": kit(None), "letters": [],
                      "privacy": {"paragraphs": [], "approved_sha256": None}}
 
-    def run_build(self, mode="release", error=None):
+    def run_build(self, mode="release", error=None, args=()):
         write(self.config, self.site)
-        result = subprocess.run([sys.executable, "-B", "_sitegen/build.py", mode],
+        result = subprocess.run([sys.executable, "-B", "_sitegen/build.py", mode, *args],
                                 cwd=self.root, capture_output=True, text=True)
         if error is not None:
             self.assertNotEqual(result.returncode, 0)
@@ -65,13 +66,18 @@ class Site(unittest.TestCase):
     def authorize_fixture(self):
         self.site["canonical"] = BASE
         self.site["kit"] = kit(SIGNUP)
-        self.site["privacy"]["paragraphs"] = ["Example notice.", "A & B."]
+        self.site["privacy"]["paragraphs"] = {
+            "en": ["## Privacy terms", "Example notice.", "A & B."],
+            "fr": ["## Vos droits", "Exemple de notice."],
+        }
         self.site["privacy"]["approved_sha256"] = self.run_build("privacy-digest")
 
     def add(self, slug="alpha", day="2023-01-03", **changes):
         entry = {"file": slug + ".json", "slug": slug, "date": day}
         data = {"title": f"Test {slug} & sample", "summary": f"Issue {slug}",
                 "paragraphs": ["A <script>bad</script> and B."],
+                "fr": {"title": f"Essai {slug}", "summary": f"Numéro {slug}",
+                       "paragraphs": ["Texte en français."]},
                 "references": [link("Research & evidence", "https://example.org/study")]}
         write(self.letters / entry["file"], {**data, **changes})
         self.site["letters"].append(entry)
@@ -105,7 +111,7 @@ class Site(unittest.TestCase):
         log = self.run_build("preview")
         self.assertIn("Kit", log)
         self.assertIn("privacy", log)
-        for name in ("index.html", "privacy/index.html", "404.html"):
+        for name in ("index.html", "privacy/index.html", "fr/privacy/index.html", "404.html"):
             page = (self.preview / name).read_text()
             self.assertIn("noindex", page)
             self.assertNotIn("Subscribe to", page)
@@ -157,12 +163,14 @@ class Site(unittest.TestCase):
         self.site["letters"] = [b]
         self.run_build()
         self.assertFalse((self.release / "letters/alpha").exists())
+        self.assertFalse((self.release / "fr/letters/alpha").exists())
         self.assertNotIn("alpha", self.read("sitemap.xml"))
         self.assertNotIn("alpha", self.read("archive/index.html"))
         self.site["letters"].clear()
         self.run_build()
         self.assertFalse((self.release / "archive").exists())
         self.assertFalse((self.release / "letters").exists())
+        self.assertFalse((self.release / "fr/letters").exists())
         self.assertNotIn("/letters/", self.read("sitemap.xml"))
 
     def test_metadata_sitemap_and_internal_links(self):
@@ -175,7 +183,8 @@ class Site(unittest.TestCase):
             html = path.read_text()
             route = path.relative_to(self.release).as_posix().removesuffix("index.html")
             self.assertNotRegex(html, r"<(form|script|input|iframe)\b|Private preview|\.preview")
-            self.assertIn('lang="en"', html)
+            lang = "fr" if route.startswith("fr/") else "en"
+            self.assertIn(f'<html lang="{lang}">', html)
             self.assertIn(f'content="{BASE}assets/share.png"', html)
             title = re.search(r"<title>(.*?)</title>", html)[1]
             desc = re.search(r'<meta name="description" content="(.*?)"', html)[1]
@@ -316,6 +325,71 @@ class Site(unittest.TestCase):
             self.run_build(error="Kit")
         self.run_build("preview")
         self.assertNotIn("kit.com", (self.preview / "index.html").read_text())
+
+    def test_local_review_never_enables_signup_or_overrides_public_text(self):
+        self.authorize_fixture()
+        review = self.folder / "review.md"
+        review.write_text("# Notice\n\n## Français\n### Droit & accès\nTexte privé.\n"
+                          "## English\n### Your rights\nMy <script>draft</script>.")
+        args = ["--review-notice", str(review)]
+        self.run_build("preview", args=args)
+        self.assertIn("<h2>Droit &amp; accès</h2>", (self.preview / "fr/privacy/index.html").read_text())
+        self.assertIn("My &lt;script&gt;", (self.preview / "privacy/index.html").read_text())
+        self.assertNotIn(SIGNUP, (self.preview / "index.html").read_text())
+        for mode in ("release", "privacy-digest", "check-pages"):
+            self.run_build(mode, error="preview only", args=args)
+        self.run_build()
+        self.assertIn("Exemple de notice.", self.read("fr/privacy/index.html"))
+        self.assertNotIn("Texte privé", self.read("fr/privacy/index.html"))
+        review.write_text("## Français\nSeul")
+        self.run_build("preview", error="Missing English", args=args)
+        review.replace(self.root / "draft.md")
+        self.run_build("preview", error="outside the checkout",
+                       args=["--review-notice", str(self.root / "draft.md")])
+
+    def test_both_languages_covered_by_one_approval(self):
+        for lang in ("fr", "en"):
+            self.authorize_fixture()
+            self.site["privacy"]["paragraphs"][lang][1] += " changed"
+            self.run_build(error="privacy")
+            self.run_build("preview")
+            self.assertNotIn(SIGNUP, (self.preview / "index.html").read_text())
+            self.assertNotIn("changed", (self.preview / "fr/privacy/index.html").read_text())
+            self.site["privacy"]["paragraphs"][lang] = []
+            self.site["privacy"]["approved_sha256"] = self.run_build("privacy-digest")
+            self.run_build(error="privacy")
+
+    def test_paired_issues_and_privacy(self):
+        self.authorize_fixture()
+        self.add()
+        self.run_build()
+        for pair in ("privacy/", "letters/alpha/"):
+            english = self.read(pair + "index.html")
+            french = self.read("fr/" + pair + "index.html")
+            self.assertIn(f'href="/fr/{pair}">Lire en français</a>', english)
+            self.assertIn(f'href="/{pair}">Read in English</a>', french)
+            for page in (english, french):
+                for lang, path in (("en", pair), ("fr", "fr/" + pair)):
+                    self.assertIn(f'rel="alternate" hreflang="{lang}" href="{BASE}{path}"', page)
+        self.assertIn('datetime="2023-01-03">3 janvier 2023', french)
+        self.assertIn("Texte en français.", french)
+        self.assertIn("https://example.org/study", french)
+        self.assertIn("Par Jean-David Collard, PhD", french)
+        self.assertNotIn("Texte en français.", english)
+        self.run_build("preview")
+        for path in ("privacy", "fr/privacy", "letters/alpha", "fr/letters/alpha"):
+            page = self.preview / path / "index.html"
+            target = path.removeprefix("fr/") if path.startswith("fr/") else "fr/" + path
+            link = re.search(r'<a [^>]+hreflang="(?:en|fr)" href="([^"]+)"', page.read_text())[1]
+            self.assertEqual((page.parent / link).resolve(), self.preview / target / "index.html")
+
+    def test_incomplete_translation_leaves_release_unchanged(self):
+        self.authorize_fixture()
+        self.run_build()
+        before = fingerprint(self.release)
+        self.add(fr=None)
+        self.run_build(error="missing fr edition")
+        self.assertEqual(fingerprint(self.release), before)
 
     def test_domain_and_exact_notice_required(self):
         self.authorize_fixture()

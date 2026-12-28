@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="$lang">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,7 @@
   <meta name="robots" content="$robots">
   $canonical
   <meta property="og:site_name" content="SF Signals">
+  <meta property="og:locale" content="$locale">
   <meta property="og:type" content="$type">
   <meta property="og:title" content="$title">
   <meta property="og:description" content="$description">
@@ -20,22 +21,22 @@
   <link rel="stylesheet" href="$assets/site.css">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#main">$skip</a>
   <header class="top">
-    <a class="logo" href="$home" aria-label="SF Signals home"><img src="$assets/mark.svg" width="36" height="36" alt="">SF Signals</a>
-    <div class="links">$archive<span class="marker freq">Monthly letter</span></div>
+    <a class="logo" href="$home" aria-label="$home_label"><img src="$assets/mark.svg" width="36" height="36" alt="">SF Signals</a>
+    <div class="links">$archive<span class="marker freq">$frequency</span></div>
   </header>
   <main id="main">$body</main>
-  <aside class="bio" aria-label="About the author">
+  <aside class="bio" aria-label="$author_label">
     <a class="profile" href="https://www.jdcollard.com/">
       <img width="84" height="84" alt="" src="$assets/jdc-pro.webp">
-      <span><span class="name"><i>By</i> Jean-David Collard, PhD <span aria-hidden="true">↗</span></span>
-      <span class="about">Entrepreneur with a research background in reinforcement learning, multi-agent systems and game theory.</span></span>
+      <span><span class="name"><i>$by</i> Jean-David Collard, PhD <span aria-hidden="true">↗</span></span>
+      <span class="about">$about</span></span>
     </a>
   </aside>
   <footer>
     <span>© Jean-David Collard</span>
-    <div class="legal"><a href="$privacy">Privacy</a><a href="https://www.jdcollard.com/">jdcollard.com <span aria-hidden="true">↗</span></a></div>
+    <div class="legal"><a href="$privacy" lang="en">Privacy</a><a href="$privacy_fr" lang="fr">Confidentialité</a><a href="https://www.jdcollard.com/">jdcollard.com <span aria-hidden="true">↗</span></a></div>
   </footer>
   $status
 </body>

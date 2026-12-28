@@ -39,6 +39,46 @@ def privacy_digest(paragraphs):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def complete_notice(paragraphs):
+    if not isinstance(paragraphs, dict) or set(paragraphs) != {"en", "fr"}:
+        return False
+    for blocks in paragraphs.values():
+        if not isinstance(blocks, list) or not blocks:
+            return False
+        for block in blocks:
+            if text(block).startswith("## "):
+                text(block[3:])
+        if not any(not block.startswith("## ") for block in blocks):
+            return False
+    return True
+
+
+def review_notice(path):
+    """Read only a two-language review document, never a site config or admin URL."""
+    path = path.resolve(strict=True)
+    if path.is_relative_to(Path(__file__).resolve().parents[1]) or path.suffix != ".md":
+        raise ValueError("Keep the private Markdown notice outside the checkout")
+    languages = {"## English": "en", "## Français": "fr"}
+    notice = {}
+    current = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or (not notice and line.startswith("# ")):
+            continue
+        if line in languages:
+            current = languages[line]
+            if current in notice:
+                raise ValueError("Repeated privacy language")
+            notice[current] = []
+        elif current is None or (line.startswith("#") and not line.startswith("### ")):
+            raise ValueError("Unexpected privacy heading")
+        else:
+            notice[current].append(line[1:] if line.startswith("### ") else line)
+    if not complete_notice(notice):
+        raise ValueError("Missing English or French privacy text")
+    return {lang: notice[lang] for lang in ("en", "fr")}
+
+
 def approvals(site):
     missing = []
     if site["canonical"] != ORIGIN + "/":
@@ -53,13 +93,9 @@ def approvals(site):
 
     privacy = site["privacy"]
     paragraphs = privacy["paragraphs"]
-    if not isinstance(paragraphs, list):
-        raise ValueError("Expected an array of privacy paragraphs")
-    for paragraph in paragraphs:
-        text(paragraph)
-    if not paragraphs or privacy_digest(paragraphs) != privacy["approved_sha256"]:
+    if not complete_notice(paragraphs) or privacy_digest(paragraphs) != privacy["approved_sha256"]:
         missing.append("approved privacy notice")
-        paragraphs = []
+        paragraphs = {}
     # Even a verified Kit URL must not collect sign-ups without its notice.
     return (None if missing else url), paragraphs, missing
 
@@ -88,6 +124,16 @@ def links(rows, *, notes):
             raise ValueError("List JD notes under notes using their permalinks")
         result.append((text(row["title"]), url))
     return result
+
+
+def translation(data, name, lang):
+    if not isinstance(data, dict):
+        raise ValueError(f"{name}: missing {lang} edition")
+    paragraphs = data.get("paragraphs")
+    if not isinstance(paragraphs, list) or not paragraphs:
+        raise ValueError(f"{name}: missing {lang} body")
+    return dict(title=text(data["title"]), summary=text(data["summary"]),
+                paragraphs=[text(p) for p in paragraphs])
 
 
 def editions(folder, entries):
@@ -119,14 +165,11 @@ def editions(folder, entries):
     issues = []
     for day, slug, path in sorted(result, key=lambda x: (-x[0].toordinal(), x[1])):
         data = read_json(path)
-        paragraphs = data["paragraphs"]
-        if not isinstance(paragraphs, list) or not paragraphs:
-            raise ValueError(f"{path.name}: missing body")
         notes = links(data.get("notes", []), notes=True)
         references = links(data.get("references", []), notes=False)
         if not notes and not references:
             raise ValueError(f"{path.name}: no confirmed sources")
-        issues.append(dict(slug=slug, day=day, title=text(data["title"]),
-                           summary=text(data["summary"]), paragraphs=[text(p) for p in paragraphs],
-                           notes=notes, references=references))
+        issues.append(dict(slug=slug, day=day, notes=notes, references=references,
+                           en=translation(data, path.name, "en"),
+                           fr=translation(data.get("fr"), path.name, "fr")))
     return issues

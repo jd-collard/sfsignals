@@ -142,6 +142,15 @@ a.subscribe:hover { color: white; background: #102e91; text-decoration: none }
 .reading li { margin-block: .6rem }
 .reading li a { text-decoration: underline; text-underline-offset: .2em; color: var(--blue) }
 
+/* Bilingual reading pages */
+.reading-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.25rem }
+.notice h1 { margin-top: .5rem }
+.notice h2 { font-size: clamp(1.5rem, 3.6vw, 2rem); margin-top: 1.125em; line-height: 1.15 }
+.notice p { font: 400 clamp(1rem, 1.5vw, 1.125rem)/1.62 DM, sans-serif; color: var(--secondary); margin: .75em 0 }
+.notice h2:not(:first-of-type) { border-top: 1px solid var(--rule); padding-top: 1em }
+.editions { color: var(--secondary); font-size: .925rem; margin-top: .9rem }
+.editions [lang] { white-space: nowrap }
+
 /* Author and colophon */
 .bio { border-top: 1px solid var(--rule) }
 .profile { gap: clamp(.75rem, 2vw, 1.5rem); width: fit-content; padding: clamp(1.19rem, 2.85vw, 1.81rem) 0 }
@@ -162,7 +171,7 @@ footer, .status {
   padding-top: clamp(.5rem, 1.5vw, 1.25rem);
   font-size: clamp(.8125rem, 1.3vw, .94rem);
 }
-.legal { gap: clamp(1rem, 2.6vw, 2rem) }
+.legal { flex-wrap: wrap; gap: 0 clamp(.875rem, 2.6vw, 2rem) }
 .status { margin-top: 1rem }
 @media (max-width: 38.75rem) {
   .top { padding: .2rem 0 .94rem }

@@ -10,7 +10,7 @@ from string import Template
 from xml.etree import ElementTree as ET
 
 from artwork import illustration
-from content import ORIGIN, approvals, editions, privacy_digest, read_json
+from content import ORIGIN, approvals, editions, privacy_digest, read_json, review_notice
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -18,6 +18,17 @@ ASSETS = ("site.css", "mark.svg", "share.png", "jdc-pro.webp", "fonts/OFL.txt",
           "fonts/newsreader.woff2", "fonts/newsreader-italic.woff2",
           "fonts/ibm-plex-mono.woff2", "fonts/dm-sans.woff2")
 MONTHS = "January February March April May June July August September October November December".split()
+MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+LABELS = {
+    "en": dict(locale="en_US", skip="Skip to content", home_label="SF Signals home",
+               frequency="Monthly letter", author_label="About the author", by="By",
+               about="Entrepreneur with a research background in reinforcement learning, "
+                     "multi-agent systems and game theory."),
+    "fr": dict(locale="fr_FR", skip="Aller au contenu", home_label="Accueil de SF Signals",
+               frequency="Lettre mensuelle", author_label="À propos de l’auteur", by="Par",
+               about="Entrepreneur, j’ai mené des recherches en apprentissage par renforcement, "
+                     "systèmes multi-agents et théorie des jeux."),
+}
 STAMP = "<!-- SF Signals generated site -->"
 
 
@@ -36,23 +47,36 @@ def sources(heading, items):
     return f"<section><h2>{heading}</h2><ul>{rows}</ul></section>"
 
 
-def dateline(issue):
+def dateline(issue, lang="en"):
     day = issue["day"]
-    return f'<time datetime="{day}">{MONTHS[day.month-1]} {day.day}, {day.year}</time>'
+    date = f"{MONTHS[day.month-1]} {day.day}, {day.year}"
+    if lang == "fr":
+        date = f"{'1er' if day.day == 1 else day.day} {MONTHS_FR[day.month-1]} {day.year}"
+    return f'<time datetime="{day}">{date}</time>'
 
 
 def permalink(issue):
     return "/letters/" + issue["slug"] + "/"
 
 
+def notice_html(blocks):
+    return "\n".join(f"<h2>{escape(line[3:])}</h2>" if line.startswith("## ")
+                     else f"<p>{escape(line)}</p>" for line in blocks)
+
+
 def render(issues, kit, notice, missing, preview):
     pages = {}
-    button = (f'<a class="subscribe" href="{escape(kit)}">Subscribe to SF Signals '
-              '<span aria-hidden="true">↗</span></a>') if kit else ""
     status = ""
     if preview:
         reason = " Pending " + ", ".join(missing) + "." if missing else ""
-        status = f'<p class="status">Private preview.{reason}</p>'
+        status = f'<p class="status" lang="en">Private preview.{reason}</p>'
+
+    def subscribe(lang):
+        if not kit:
+            return ""
+        label = "S’abonner à SF Signals" if lang == "fr" else "Subscribe to SF Signals"
+        return (f'<a class="subscribe" href="{escape(kit)}">{label} '
+                '<span aria-hidden="true">↗</span></a>')
 
     def href(current, target):
         # The preview also opens from disk. A nested 404 always needs root paths.
@@ -60,13 +84,21 @@ def render(issues, kit, notice, missing, preview):
             return target
         return os.path.relpath(target + "index.html", current)
 
-    def page(route, title, description, body, article=False):
+    def switch(route, pair, lang):
+        alt, label = ("en", "Read in English") if lang == "fr" else ("fr", "Lire en français")
+        return (f'<a class="back" lang="{alt}" hreflang="{alt}" '
+                f'href="{href(route, pair[alt])}">{label}</a>')
+
+    def page(route, title, description, body, *, lang="en", pair=None, article=False):
         error = route == "/404.html"
         assets = "/assets" if error or not preview else os.path.relpath("/assets", route)
         canonical = ""
         if not preview and not error:
             canonical = (f'<link rel="canonical" href="{ORIGIN}{route}">\n'
                          f'  <meta property="og:url" content="{ORIGIN}{route}">')
+            if pair:
+                for code, path in pair.items():
+                    canonical += f'\n  <link rel="alternate" hreflang="{code}" href="{ORIGIN}{path}">'
         archive = ""
         if issues:
             archive = f'<a href="{href(route, "/archive/")}">Archive</a>'
@@ -75,38 +107,55 @@ def render(issues, kit, notice, missing, preview):
                         canonical=canonical, type="article" if article else "website",
                         image=f"{assets}/share.png" if preview else f"{ORIGIN}/assets/share.png",
                         assets=assets, home=href(route, "/"), privacy=href(route, "/privacy/"),
+                        privacy_fr=href(route, "/fr/privacy/"), lang=lang, **LABELS[lang],
                         archive=archive, body=body, status=status)
         filename = route[1:] if error else route[1:] + "index.html"
         pages[filename] = html + STAMP + "\n"
 
     def card(current, issue):
+        copy = issue["en"]
         return (f'<a class="story" href="{href(current, permalink(issue))}">'
                 f'<div class="marker">{dateline(issue)}</div>'
-                f'<div><h2>{escape(issue["title"])}</h2><p>{escape(issue["summary"])}</p></div>'
+                f'<div><h2>{escape(copy["title"])}</h2><p>{escape(copy["summary"])}</p></div>'
                 '<span class="arrow" aria-hidden="true">→</span></a>')
 
     page("/", "SF Signals — Letters on building with AI.",
          "A monthly letter by Jean-David Collard, PhD, connecting AI research, "
          "software engineering and product management.",
-         template("home", assets="assets" if preview else "/assets", subscribe=button,
+         template("home", assets="assets" if preview else "/assets", subscribe=subscribe("en"),
                   latest=card("/", issues[0]) if issues else ""))
     if issues:
         page("/archive/", "Archive — SF Signals", "Read every published letter from SF Signals.",
              '<section class="page archive"><h1>Archive</h1>'
              + "\n".join(card("/archive/", issue) for issue in issues) + "</section>")
     for issue in issues:
-        route = permalink(issue)
-        page(route, issue["title"] + " — SF Signals", issue["summary"],
-             template("letter", archive=href(route, "/archive/"), date=dateline(issue),
-                      title=escape(issue["title"]), text=paragraphs(issue["paragraphs"]),
-                      notes=sources("Full notes", issue["notes"]),
-                      references=sources("Sources", issue["references"]), subscribe=button),
-             article=True)
+        pair = {"en": permalink(issue), "fr": "/fr" + permalink(issue)}
+        for lang, route in pair.items():
+            copy = issue[lang]
+            fr = lang == "fr"
+            page(route, copy["title"] + " — SF Signals", copy["summary"],
+                 template("letter", archive=href(route, "/archive/"), date=dateline(issue, lang),
+                          switch=switch(route, pair, lang), by=LABELS[lang]["by"],
+                          all_letters="Toutes les lettres" if fr else "All letters",
+                          title=escape(copy["title"]), text=paragraphs(copy["paragraphs"]),
+                          notes=sources("Notes intégrales (en anglais)" if fr else "Full notes",
+                                        issue["notes"]),
+                          references=sources("Sources", issue["references"]), subscribe=subscribe(lang)),
+                 lang=lang, pair=pair, article=True)
 
-    page("/privacy/", "Privacy — SF Signals", "How SF Signals handles newsletter subscriptions.",
-         '<section class="page reading"><h1>Privacy</h1>' +
-         (paragraphs(notice) if notice else "<p>The privacy notice is pending approval. "
-          "Subscriptions are disabled in this preview.</p>") + "</section>")
+    pair = {"en": "/privacy/", "fr": "/fr/privacy/"}
+    for lang, route in pair.items():
+        fr = lang == "fr"
+        title = "Confidentialité" if fr else "Privacy"
+        description = ("Comment SF Signals utilise vos données pour la lettre mensuelle."
+                       if fr else "How SF Signals handles newsletter subscriptions.")
+        pending = ("Notice en cours de validation. Les inscriptions sont désactivées dans cet aperçu."
+                   if fr else "The privacy notice is pending approval. Subscriptions are disabled in this preview.")
+        body = notice_html(notice[lang]) if notice else f"<p>{pending}</p>"
+        page(route, title + " — SF Signals", description,
+             '<section class="page reading notice">' + switch(route, pair, lang)
+             + f'<h1>{title}</h1>{body}</section>', lang=lang, pair=pair)
+
     page("/404.html", "Page not found — SF Signals", "This page could not be found.",
          '<section class="page reading"><div class="marker">404</div><h1>Page not found</h1>'
          '<a class="back" href="/">← Return to SF Signals</a></section>')
@@ -173,13 +222,19 @@ def check_pages(files):
     print(f"Pages root matches the approved build ({len(files)} files)")
 
 
-def build(mode):
+def build(mode, review=None):
+    if review and mode != "preview":
+        raise ValueError("--review-notice is for preview only")
     site = read_json(HERE / "site.json")
     if mode == "privacy-digest":
         print(privacy_digest(site["privacy"]["paragraphs"]))
         return
     preview = mode == "preview"
     kit, notice, missing = approvals(site)
+    if review:
+        kit, notice = None, review_notice(review)
+        if "approved privacy notice" not in missing:
+            missing.append("approved privacy notice")
     if missing and not preview:
         raise ValueError("Release blocked. Missing " + ", ".join(missing))
     issues = editions(HERE / "letters", site["letters"])
@@ -212,7 +267,9 @@ def build(mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["preview", "release", "check-pages", "privacy-digest"])
+    parser.add_argument("--review-notice", type=Path, help="Private bilingual Markdown, preview only")
+    args = parser.parse_args()
     try:
-        build(parser.parse_args().mode)
+        build(args.mode, args.review_notice)
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
         sys.exit(f"SF Signals: {exc}")
