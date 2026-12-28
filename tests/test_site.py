@@ -239,6 +239,8 @@ class Site(unittest.TestCase):
             self.assertNotRegex(html, r"<(form|script|input|iframe)\b|Private preview|\.preview")
             lang = "fr" if route.startswith("fr/") else "en"
             self.assertIn(f'<html lang="{lang}">', html)
+            research = "je mène des recherches" if lang == "fr" else "I conduct research"
+            self.assertIn(research, html)
             card = "share-fr.png" if lang == "fr" else "share.png"
             self.assertIn(f'property="og:image" content="{BASE}assets/{card}"', html)
             locale = "fr_FR" if lang == "fr" else "en_US"

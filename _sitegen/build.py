@@ -32,7 +32,7 @@ LABELS = {
         locale="en_US", skip="Skip to content", home_label="SF Signals home",
         language="Language", language_name="English", frequency="Monthly letter",
         author_label="About the author", by="By",
-        about="Entrepreneur with a research background in reinforcement learning, "
+        about="I’m an entrepreneur and I conduct research on reinforcement learning, "
               "multi-agent systems and game theory.",
         share_alt="SF Signals. Letters on building with AI. By Jean-David Collard, PhD.",
         home_title="SF Signals — Letters on building with AI.",
@@ -54,8 +54,8 @@ LABELS = {
         locale="fr_FR", skip="Aller au contenu", home_label="Accueil de SF Signals",
         language="Langue", language_name="Français", frequency="Lettre mensuelle",
         author_label="À propos de l’auteur", by="Par",
-        about="Entrepreneur, j’ai mené des recherches en apprentissage par renforcement, "
-              "systèmes multi-agents et théorie des jeux.",
+        about="Je suis entrepreneur et je mène des recherches sur l’apprentissage par renforcement, "
+              "les systèmes multi-agents et la théorie des jeux.",
         share_alt="SF Signals. Créer avec l’IA. Par Jean-David Collard, PhD.",
         home_title="SF Signals — Créer avec l’IA",
         home_description="Une lettre mensuelle de Jean-David Collard, PhD, qui fait le lien entre "
