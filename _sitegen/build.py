@@ -33,7 +33,9 @@ STAMP = "<!-- SF Signals generated site -->"
 
 
 def template(name, **values):
-    return Template((HERE / f"{name}.html").read_text(encoding="utf-8")).substitute(values)
+    html = Template((HERE / f"{name}.html").read_text(encoding="utf-8")).substitute(values)
+    # Optional blocks leave indentation on otherwise empty lines.
+    return "\n".join(line if line.strip() else "" for line in html.split("\n"))
 
 
 def paragraphs(items):

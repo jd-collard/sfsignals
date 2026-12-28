@@ -181,6 +181,7 @@ class Site(unittest.TestCase):
         titles, descriptions, urls = set(), set(), set()
         for path in self.release.rglob("*.html"):
             html = path.read_text()
+            self.assertNotRegex(html, r"(?m)[ \t]+$", str(path))
             route = path.relative_to(self.release).as_posix().removesuffix("index.html")
             self.assertNotRegex(html, r"<(form|script|input|iframe)\b|Private preview|\.preview")
             lang = "fr" if route.startswith("fr/") else "en"
@@ -300,6 +301,31 @@ class Site(unittest.TestCase):
         log = self.run_build(error="Duplicate slug")
         for filename in ("alpha.json", "other.json"):
             self.assertIn(filename, log)
+        self.assertFalse(self.release.exists())
+
+    def test_two_slugs_cannot_reuse_one_letter(self):
+        self.authorize_fixture()
+        first = self.add()
+        self.site["letters"].append({**first, "slug": "beta"})
+        message = self.run_build(error="Duplicate source")
+        for label in ("alpha.json", "alpha", "beta"):
+            self.assertIn(label, message)
+        self.assertFalse(self.release.exists())
+
+    def test_no_confirmed_source_preserves_last_good_release(self):
+        self.authorize_fixture()
+        self.run_build()
+        before = fingerprint(self.release)
+        self.add(references=[{"url": "https://example.org/pending"}])
+        self.run_build(error="no confirmed sources")
+        self.assertEqual(fingerprint(self.release), before)
+
+    def test_duplicate_json_key_never_silently_overwrites_a_title(self):
+        self.authorize_fixture()
+        row = self.add()
+        path = self.letters / row["file"]
+        path.write_text('{"title":"other",' + path.read_text()[1:])
+        self.run_build(error="duplicate key title")
         self.assertFalse(self.release.exists())
 
     def test_sources_cannot_leave_letters_folder(self):

@@ -12,7 +12,7 @@ python3 -B -m unittest discover -s tests -p 'test_*.py'
 git diff --check HEAD
 ```
 
-Open [the private preview](.preview/index.html) from disk. Its relative links work on disk, except the custom 404 which intentionally uses root paths for nested URLs. Preview pages are marked noindex, carry a local status and omit CNAME and the sitemap. No signup link appears until all launch conditions pass. Always keep preview and release trees out of Git.
+Open the private preview at `.preview/index.html` from disk. Its relative links work on disk, except the custom 404 which intentionally uses root paths for nested URLs. Preview pages are marked noindex, carry a local status and omit CNAME and the sitemap. The signup link appears once the local URL and privacy approvals pass. This does not test the live Kit setup. Always keep preview and release trees out of Git.
 
 For a bilingual notice awaiting approval, use a UTF-8 Markdown document outside this checkout. Give each language its own heading (`## English` and `## Français`), use `### ` for section headings and one paragraph per line. The following preview replaces the notice locally, always hides signup and never writes an approval. No other mode accepts the review file.
 
