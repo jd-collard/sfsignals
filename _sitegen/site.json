@@ -7,10 +7,42 @@
   },
   "privacy": {
     "paragraphs": {
-      "en": [],
-      "fr": []
+      "en": [
+        "## Who is responsible for your data?",
+        "I’m Jean-David Collard. I publish SF Signals and am responsible for how the newsletter uses your personal data. You can reach me at jd@jdcollard.com.",
+        "## Reading online",
+        "You can read SF Signals without subscribing. The site at sfsignals.com uses no analytics tools or advertising cookies. GitHub Pages hosts the site and logs your IP address to keep the service secure.",
+        "## Receiving the newsletter",
+        "With your consent, I use your email address, language preference and subscription status to confirm your request and send one edition each month, in English or French. I need these details to deliver the newsletter and keep them while you’re subscribed. To change languages, email me.",
+        "Kit manages subscriptions and sends email on my behalf. It hosts subscriber data in the United States. Transfer safeguards include the EU–US Data Privacy Framework and, where needed, standard contractual clauses. You can ask me for a copy of the applicable safeguards.",
+        "## Opens and clicks",
+        "Kit can associate your email address with opens detected by an invisible image, the links you click and the time of those events. I review only aggregate statistics to see how the newsletter performs. I don’t use your activity to build a profile or send targeted follow-ups.",
+        "Where audience measurement requires your consent, I ask for it separately. You can decline or withdraw it by emailing me and still receive the newsletter.",
+        "## After you unsubscribe",
+        "Use the unsubscribe link in any email to withdraw your consent to receive the newsletter at any time. Emails stop immediately. Unsubscribing alone doesn’t erase your record in Kit. I delete your detailed profile and activity history within 30 days.",
+        "To prevent accidental re-enrolment, I keep a separate record limited to an identifier linked to your email address and the date you unsubscribed. After three years, I review whether this safeguard is still needed and delete the record as soon as it’s no longer necessary. I may keep anonymous statistics.",
+        "## Your rights",
+        "Email jd@jdcollard.com to request access, correction, erasure, portability or restriction of processing, or to object to processing. You can also lodge a complaint with your data protection authority, including the CNIL in France."
+      ],
+      "fr": [
+        "## Qui est responsable de vos données ?",
+        "Je suis Jean-David Collard. Je publie SF Signals et je suis responsable du traitement de vos données pour cette lettre. Vous pouvez me joindre à jd@jdcollard.com.",
+        "## Lire sur le Web",
+        "Vous pouvez lire SF Signals sans vous inscrire. Le site sfsignals.com n’utilise ni outil de mesure d’audience ni cookie publicitaire. GitHub Pages, qui héberge le site, enregistre votre adresse IP pour assurer la sécurité du service.",
+        "## Recevoir la lettre",
+        "Avec votre consentement, j’utilise votre adresse e-mail, votre choix de langue et votre statut d’inscription pour confirmer votre demande et vous envoyer une seule édition par mois, en français ou en anglais. Ces informations sont nécessaires pour vous envoyer la lettre. Je les conserve pendant votre abonnement. Pour changer de langue, écrivez-moi.",
+        "Kit gère les inscriptions et envoie les e-mails pour mon compte. Kit héberge les données des abonnés aux États-Unis. Les garanties de transfert comprennent le cadre de protection des données UE–États-Unis et, si nécessaire, les clauses contractuelles types. Vous pouvez me demander une copie des garanties applicables.",
+        "## Ouvertures et clics",
+        "Kit peut associer à votre adresse l’ouverture d’un e-mail, détectée par une image invisible, ainsi que les liens sur lesquels vous cliquez et l’heure de ces événements. Pour évaluer la lettre, je consulte uniquement des statistiques d’ensemble. Je n’utilise pas votre activité pour établir un profil ou vous adresser des relances ciblées.",
+        "Lorsque la mesure d’audience nécessite votre consentement, je vous le demande séparément. Vous pouvez le refuser ou le retirer en m’écrivant, sans renoncer à la lettre.",
+        "## Après un désabonnement",
+        "Le lien de désabonnement de chaque e-mail vous permet de retirer votre consentement à l’envoi à tout moment. Les envois cessent immédiatement. Le désabonnement seul n’efface pas votre fiche dans Kit. Je supprime votre fiche détaillée et votre historique d’activité sous 30 jours.",
+        "Pour éviter de vous réinscrire par erreur, je conserve séparément le minimum nécessaire, un identifiant lié à votre adresse et la date du désabonnement. Après trois ans, je vérifie si cette protection reste nécessaire et supprime ces données dès qu’elle ne l’est plus. Je peux conserver les statistiques anonymes.",
+        "## Vos droits",
+        "Pour accéder à vos données, les rectifier, demander leur effacement, leur portabilité ou la limitation du traitement, ou exercer votre droit d’opposition, écrivez à jd@jdcollard.com. Vous pouvez aussi adresser une réclamation à votre autorité de protection des données, notamment la CNIL en France."
+      ]
     },
-    "approved_sha256": null
+    "approved_sha256": "07cd2328c0cf32db4ffb8ea5dc3bf7d7f7c6ed14b89268bd449cad87b8c9875c"
   },
   "letters": []
 }
