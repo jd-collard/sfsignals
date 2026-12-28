@@ -331,6 +331,31 @@ class Site(unittest.TestCase):
         (self.root / "CNAME").write_text("example.org")
         self.run_build(error="CNAME")
 
+    def test_pages_check_requires_current_approvals_and_exact_root(self):
+        self.run_build("check-pages", error="Release blocked")
+        self.authorize_fixture()
+        self.run_build()
+        self.run_build("check-pages", error="missing or unsafe index.html")
+        shutil.copytree(self.release, self.root, dirs_exist_ok=True)
+        self.assertIn("matches", self.run_build("check-pages"))
+        (self.root / "index.html").write_text("Private preview.")
+        self.run_build("check-pages", error="out of date index.html")
+        self.assertEqual((self.root / "index.html").read_text(), "Private preview.")
+        self.site["kit"]["url"] = None
+        self.run_build("check-pages", error="Release blocked")
+
+    def test_pages_check_detects_stale_pages_even_after_release_rebuilt(self):
+        self.authorize_fixture()
+        self.add()
+        self.run_build()
+        shutil.copytree(self.release, self.root, dirs_exist_ok=True)
+        self.assertIn("matches", self.run_build("check-pages"))
+        self.site["letters"].clear()
+        self.run_build()
+        shutil.copytree(self.release, self.root, dirs_exist_ok=True)
+        failure = self.run_build("check-pages", error="unexpected letters/alpha/index.html")
+        self.assertIn("unexpected archive/index.html", failure)
+
     def test_foreign_output_is_preserved(self):
         self.authorize_fixture()
         self.release.mkdir()

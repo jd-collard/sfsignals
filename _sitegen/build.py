@@ -148,6 +148,31 @@ def install(output, files):
             raise
 
 
+def check_pages(files):
+    """Compare a clean Pages checkout with a fresh render, never a cached release."""
+    problems = []
+    for name, content in sorted(files.items()):
+        path = ROOT / name
+        expected = content if isinstance(content, bytes) else content.encode("utf-8")
+        if not path.is_file() or path.resolve() != path:
+            problems.append(f"missing or unsafe {name}")
+        elif path.read_bytes() != expected:
+            problems.append(f"out of date {name}")
+
+    # Check only the public surface. Source, tests and private build trees are excluded.
+    for entry in ROOT.iterdir():
+        if entry.name.startswith((".", "_")) or entry.name in {"tests", "README.md", "AGENTS.md"}:
+            continue
+        paths = entry.rglob("*") if entry.is_dir() and not entry.is_symlink() else [entry]
+        for path in paths:
+            name = path.relative_to(ROOT).as_posix()
+            if path.is_symlink() or (path.is_file() and name not in files):
+                problems.append(f"unexpected {name}")
+    if problems:
+        raise ValueError("Pages root mismatch. " + ", ".join(sorted(problems)))
+    print(f"Pages root matches the approved build ({len(files)} files)")
+
+
 def build(mode):
     site = read_json(HERE / "site.json")
     if mode == "privacy-digest":
@@ -174,6 +199,9 @@ def build(mode):
             raise ValueError(f"Unexpected symlink for asset {name}")
         files["assets/" + name] = asset.read_bytes()
     files["assets/signal.svg"] = illustration()
+    if mode == "check-pages":
+        check_pages(files)
+        return
     output = ROOT / ("." + mode)
     install(output, files)
     print(f"{mode}: {len(issues)} letter(s) — {output / 'index.html'}")
@@ -183,7 +211,7 @@ def build(mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["preview", "release", "privacy-digest"])
+    parser.add_argument("mode", choices=["preview", "release", "check-pages", "privacy-digest"])
     try:
         build(parser.parse_args().mode)
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:

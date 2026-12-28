@@ -65,7 +65,16 @@ A successful run produces a fresh, self-contained `.release/` from the asset all
 
 After a successful build, run `node tests/responsive.cjs .release` and review the diff. The destination is GitHub Pages at the root of the custom domain. The current repository serves the root of main, which does not automatically run this generator. No deployment happens on build.
 
-Only for a separately authorized deployment, work in a clean release branch. Compare the output against the root. Preserve the existing CNAME, assets, sources and configuration. Copy the generated top-level HTML, robots.txt, sitemap.xml, assets/signal.svg and privacy, archive and letters trees into their matching locations. Remove previously generated pages absent from the new output, including archive and letters when the last issue is removed. Review every removal. Do not commit the hidden build directories. Check the final root with the same layout test. Keep source and test files excluded via `_config.yml`. Obtain explicit approval before pushing or integrating into main.
+Only for a separately authorized deployment, work in a clean release branch. Compare the output against the root. Preserve the existing CNAME, assets, sources and configuration. Copy the generated top-level HTML, robots.txt, sitemap.xml, assets/signal.svg and privacy, archive and letters trees into their matching locations. Remove previously generated pages absent from the new output, including archive and letters when the last issue is removed. Review every removal. Do not commit the hidden build directories. Verify the actual files intended for Pages using a clean export of the staged tree. The check regenerates the expected pages in memory, revalidates the current approvals and rejects missing files, altered pages or stale issues. It never writes to the checkout.
+
+```sh
+candidate=$(mktemp -d)
+git checkout-index --all --prefix="$candidate/"
+python3 -B "$candidate/_sitegen/build.py" check-pages
+node tests/responsive.cjs "$candidate"
+```
+
+Stop on any failure. Confirm that the staged content has not changed before pushing. Keep source and test files excluded via `_config.yml`. Obtain explicit approval before pushing or integrating into main.
 
 ## Assets
 
