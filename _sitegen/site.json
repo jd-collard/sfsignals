@@ -1,0 +1,13 @@
+{
+  "canonical": null,
+  "kit": {
+    "url": null,
+    "verified_url": null,
+    "approved_url": null
+  },
+  "privacy": {
+    "paragraphs": [],
+    "approved_sha256": null
+  },
+  "letters": []
+}

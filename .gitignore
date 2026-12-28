@@ -1,0 +1,7 @@
+# Generated sites and temporary build trees
+/.preview/
+/.release/
+/.sfs-*/
+__pycache__/
+*.pyc
+.DS_Store

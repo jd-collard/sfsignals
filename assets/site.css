@@ -1,0 +1,184 @@
+@font-face {
+  font-family: DM;
+  src: url(fonts/dm-sans.woff2) format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: News;
+  src: url(fonts/newsreader.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: News;
+  src: url(fonts/newsreader-italic.woff2) format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: IBM;
+  src: url(fonts/ibm-plex-mono.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+* { box-sizing: border-box }
+html {
+  --paper: #faf9f4;
+  --blue: #183fbb;
+  --ink: #17202a;
+  --secondary: #414c58;
+  --rule: #c9c9bf;
+  background: var(--paper);
+  color: var(--ink);
+  font: 100%/1.48 DM, Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+body {
+  max-width: 76.25rem;
+  margin: auto;
+  padding: clamp(1rem, 3.8vw, 2rem) clamp(1rem, 5vw, 3.8125rem) 2rem;
+}
+a { text-decoration: none; color: inherit }
+a:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  transform: translateY(-200%);
+  padding: .6rem 1rem;
+  background: var(--paper);
+}
+.skip:focus { transform: none }
+:is(.links, footer, .reading, .back) a:hover, .profile:hover .name,
+.back:hover, .story:hover h2 { color: var(--blue); text-decoration: underline; text-underline-offset: .2em }
+p, h1, h2 { margin: 0 }
+h1, h2, .name { font-family: News, Georgia, serif; font-weight: 450; text-wrap: balance }
+.top, .links, .logo, .marker, .profile, footer, .legal {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.top, footer { justify-content: space-between; flex-wrap: wrap }
+.top { padding-bottom: clamp(1rem, 2.5vw, 1.56rem); border-bottom: 1px solid }
+.logo {
+  gap: .22em;
+  font: 560 clamp(1.75rem, 4.35vw, 3.25rem)/1 News, Georgia, serif;
+  letter-spacing: -.06em;
+  padding-top: .12em;
+}
+.logo img { width: 1.05em; height: 1.05em; margin-top: -.14em }
+.links { gap: clamp(.75rem, 3vw, 2.125rem); font-size: clamp(.875rem, 1.48vw, 1.0625rem); font-weight: 500 }
+.links a, .legal a, .back { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .4em }
+.marker {
+  font: 500 clamp(.6875rem, 1.2vw, .8125rem)/1.4 IBM, monospace;
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  color: var(--blue);
+  gap: .55rem;
+}
+.marker::before { content: ""; flex: 0 0 7px; height: 7px; background: currentColor; border-radius: 50% }
+
+/* Front page */
+.hero {
+  display: grid;
+  grid-template-columns: 55% 45%;
+  align-items: center;
+  padding: clamp(2.5rem, 7.3vw, 3.94rem) 0;
+}
+h1 { font-size: clamp(2.5rem, 7.55vw, 5.76rem); letter-spacing: -.054em; line-height: 1.01 }
+h1 em { display: block; color: var(--blue); font-weight: 420; letter-spacing: -.052em }
+.description {
+  font-size: clamp(.9375rem, 1.75vw, 1.3rem);
+  max-width: min(36ch, 90%);
+  line-height: 1.55;
+  letter-spacing: -.015em;
+  text-wrap: pretty;
+  margin-top: clamp(.94rem, 2.1vw, 1.625rem);
+  color: var(--secondary);
+}
+.subscribe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--blue);
+  color: white;
+  min-height: 3rem;
+  font-size: clamp(.9375rem, 1.6vw, 1.125rem);
+  font-weight: 550;
+  gap: 1.5em;
+  margin-top: clamp(1.375rem, 3vw, 2.125rem);
+  border-radius: 4px;
+  padding: .87em 1.24em;
+}
+.subscribe span { font-size: 1.2em; line-height: 1 }
+a.subscribe:hover { color: white; background: #102e91; text-decoration: none }
+.art { width: 100%; height: auto }
+
+/* Issues and reading pages */
+.page { padding: clamp(1.875rem, 5vw, 4.125rem) 0 }
+.page h1 { font-size: clamp(2.5rem, 6.6vw, 4.875rem); margin: 1.125rem 0 1.56rem; line-height: 1.05 }
+.back { font-weight: 550; color: var(--blue) }
+.story {
+  border-top: 1px solid;
+  padding: clamp(1.5rem, 3.8vw, 3.125rem) 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: clamp(1rem, 3.2vw, 2.8rem);
+}
+.story .marker { margin-top: .45em }
+.story h2 { font-size: clamp(1.875rem, 3.8vw, 3.125rem); letter-spacing: -.04em; line-height: 1.05 }
+.story p { max-width: 51ch; margin-top: .5rem; color: var(--secondary); font-size: clamp(.94rem, 1.6vw, 1.2rem) }
+.story .arrow { color: var(--blue); font-size: 1.7em; line-height: 1 }
+.archive .story { border-color: var(--rule) }
+.reading { max-width: 40.3rem; margin-inline: auto }
+.reading .marker { margin-top: 1.8rem }
+.reading p { font: 400 clamp(1.31rem, 2.4vw, 1.625rem)/1.44 News, Georgia, serif; letter-spacing: -.012em; margin: 1.05em 0 }
+.reading .by { font: 500 .94rem/1.5 DM, sans-serif; color: var(--secondary); border-bottom: 1px solid var(--rule); padding-bottom: 1.125rem }
+.reading h2 { font-size: 2rem; letter-spacing: -.04em; margin-top: 1.5em }
+.reading ul { padding-left: 1.3rem }
+.reading li { margin-block: .6rem }
+.reading li a { text-decoration: underline; text-underline-offset: .2em; color: var(--blue) }
+
+/* Author and colophon */
+.bio { border-top: 1px solid var(--rule) }
+.profile { gap: clamp(.75rem, 2vw, 1.5rem); width: fit-content; padding: clamp(1.19rem, 2.85vw, 1.81rem) 0 }
+.profile img {
+  width: clamp(3.75rem, 7.5vw, 5.25rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+.name { font-size: clamp(1.31rem, 2.65vw, 2rem); line-height: 1.2; letter-spacing: -.03em }
+.name span { font: 400 .72em DM, sans-serif; color: var(--blue) }
+.about { display: block; font-size: clamp(.8125rem, 1.45vw, 1rem); color: var(--secondary); margin-top: 3px }
+footer, .status {
+  color: var(--secondary);
+  border-top: 1px solid var(--rule);
+  padding-top: clamp(.5rem, 1.5vw, 1.25rem);
+  font-size: clamp(.8125rem, 1.3vw, .94rem);
+}
+.legal { gap: clamp(1rem, 2.6vw, 2rem) }
+.status { margin-top: 1rem }
+@media (max-width: 38.75rem) {
+  .top { padding: .2rem 0 .94rem }
+  .logo { font-size: clamp(1.5rem, 7.8vw, 2.125rem) }
+  .links a + .freq { display: none }
+  .freq { font-size: .625rem; letter-spacing: .04em; gap: .375rem }
+  .hero { grid-template-columns: 1fr; padding: 1.875rem 0 1.625rem }
+  .art { grid-row: 1; margin: 0 auto 1.56rem; height: clamp(6.6rem, 36vw, 10.625rem); object-fit: contain }
+  .intro h1 { font-size: clamp(2rem, 12.95vw, 4.5rem); line-height: 1 }
+  .description { max-width: 42ch; font-size: clamp(.94rem, 4.3vw, 1.125rem); margin-top: 1rem }
+  .subscribe { width: 100% }
+  .profile { align-items: flex-start }
+  .name { font-size: clamp(1.06rem, 5.55vw, 1.625rem) }
+  .profile img { width: clamp(2.875rem, 15vw, 4.25rem) }
+  .story { grid-template-columns: 1fr auto; gap: 0 .75rem }
+  .story .marker { grid-column: 1/-1; margin: 0 0 .8125rem }
+  .story .arrow { font-size: 1.35em }
+  footer { gap: .25rem .75rem }
+}

@@ -1,0 +1,8 @@
+# GitHub Pages serves the reviewed release from the root of main.
+exclude:
+  - _sitegen
+  - tests
+  - AGENTS.md
+  - README.md
+  - .preview
+  - .release

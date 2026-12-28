@@ -1,0 +1,132 @@
+"""Read the public allowlist. No crawling, credentials or live API calls."""
+import hashlib
+import json
+import re
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+ORIGIN = "https://sfsignals.com"
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+KIT = re.compile(
+    r"https://(?P<account>[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)"
+    r"\.(?:kit\.com|ck\.page)/(?P<page>[a-zA-Z0-9_-]+)/?"
+)
+PRIVATE = {"app", "admin", "api", "dashboard", "login", "edit", "preview", "www"}
+
+
+def read_json(path):
+    def unique_keys(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"{path}: duplicate key {key}")
+            obj[key] = value
+        return obj
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+
+
+def text(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Expected non-empty text")
+    return value
+
+
+def privacy_digest(paragraphs):
+    payload = json.dumps(paragraphs, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def approvals(site):
+    missing = []
+    if site["canonical"] != ORIGIN + "/":
+        missing.append("canonical domain confirmation")
+    kit = site["kit"]
+    url = kit["url"]
+    match = KIT.fullmatch(url) if isinstance(url, str) else None
+    if not (match and PRIVATE.isdisjoint(p.lower() for p in match.groups())
+            and url == kit["verified_url"] == kit["approved_url"]):
+        missing.append("verified and approved public Kit URL")
+        url = None
+
+    privacy = site["privacy"]
+    paragraphs = privacy["paragraphs"]
+    if not isinstance(paragraphs, list):
+        raise ValueError("Expected an array of privacy paragraphs")
+    for paragraph in paragraphs:
+        text(paragraph)
+    if not paragraphs or privacy_digest(paragraphs) != privacy["approved_sha256"]:
+        missing.append("approved privacy notice")
+        paragraphs = []
+    # Even a verified Kit URL must not collect sign-ups without its notice.
+    return (None if missing else url), paragraphs, missing
+
+
+def links(rows, *, notes):
+    """Only show links individually confirmed at their exact public addresses."""
+    if not isinstance(rows, list):
+        raise ValueError("Expected an array of links")
+    result = []
+    for row in rows:
+        url = row.get("url")
+        if not url or url != row.get("verified_url"):
+            continue
+        parts = urlsplit(url)
+        if (not url.startswith("https://") or not parts.hostname or parts.netloc != parts.hostname
+                or re.search(r"[\s\\\x00-\x1f\x7f]", url) or "." not in parts.hostname
+                or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", parts.hostname)
+                or parts.hostname.endswith((".local", ".internal", ".localhost", ".localdomain"))
+                or parts.hostname in {"app.kit.com", "app.convertkit.com"}):
+            raise ValueError("Expected a verified public HTTPS reference")
+        if notes:
+            if (parts.hostname != "www.jdcollard.com" or parts.query or parts.fragment
+                    or not re.fullmatch(r"/notes/[a-z0-9]+(?:-[a-z0-9]+)*/", parts.path)):
+                raise ValueError("Expected a published JD note permalink")
+        elif parts.hostname in {"www.jdcollard.com", "jdcollard.com"} and parts.path.startswith("/notes"):
+            raise ValueError("List JD notes under notes using their permalinks")
+        result.append((text(row["title"]), url))
+    return result
+
+
+def editions(folder, entries):
+    if not isinstance(entries, list):
+        raise ValueError("letters must be an array")
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    slugs, sources, result = {}, {}, []
+    for entry in entries:
+        slug, source, stamp = (text(entry[k]) for k in ("slug", "file", "date"))
+        if not SLUG.fullmatch(slug):
+            raise ValueError(f"{source}: invalid slug {slug}")
+        if slug in slugs:
+            raise ValueError(f"Duplicate slug {slug}: {slugs[slug]} and {source}")
+        slugs[slug] = source
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", stamp):
+            raise ValueError(f"{source}: expected YYYY-MM-DD")
+        day = date.fromisoformat(stamp)
+        if day > today:
+            raise ValueError(f"{source}: publication date is in the future in Paris")
+        path = folder / source
+        if (not re.fullmatch(r"(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.json", source)
+                or path.resolve() != path.absolute() or not path.is_file()):
+            raise ValueError(f"Missing or unsafe letter source {source}")
+        if path in sources:
+            raise ValueError(f"Duplicate source {source} for {sources[path]} and {slug}")
+        sources[path] = slug
+        result.append((day, slug, path))
+
+    issues = []
+    for day, slug, path in sorted(result, key=lambda x: (-x[0].toordinal(), x[1])):
+        data = read_json(path)
+        paragraphs = data["paragraphs"]
+        if not isinstance(paragraphs, list) or not paragraphs:
+            raise ValueError(f"{path.name}: missing body")
+        notes = links(data.get("notes", []), notes=True)
+        references = links(data.get("references", []), notes=False)
+        if not notes and not references:
+            raise ValueError(f"{path.name}: no confirmed sources")
+        issues.append(dict(slug=slug, day=day, title=text(data["title"]),
+                           summary=text(data["summary"]), paragraphs=[text(p) for p in paragraphs],
+                           notes=notes, references=references))
+    return issues
