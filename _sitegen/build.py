@@ -41,7 +41,7 @@ LABELS = {
         heading="Letters on <em>building with AI.</em>",
         intro="Once a month, I connect ideas from AI research, software engineering and product "
               "management. I share what I’ve learned, what I think comes next and the sources worth your time.",
-        subscribe_label="Subscribe in English",
+        subscribe_label="Subscribe",
         archive_label="Archive", archive_description="Read every published letter from SF Signals.",
         all_letters="All letters", notes_label="Full notes",
         privacy_label="Privacy", privacy_description="How SF Signals handles newsletter subscriptions.",
@@ -64,7 +64,7 @@ LABELS = {
         intro="Chaque mois, je fais le lien entre la recherche en IA, le développement logiciel et "
               "la gestion de produit. Je partage mes découvertes, les évolutions que j’entrevois et "
               "les lectures que je recommande.",
-        subscribe_label="Je m’abonne en français",
+        subscribe_label="Je m’abonne",
         archive_label="Archives", archive_description="Retrouvez toutes les lettres de SF Signals.",
         all_letters="Toutes les lettres", notes_label="Notes intégrales (en anglais)",
         privacy_label="Confidentialité",

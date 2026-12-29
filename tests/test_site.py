@@ -109,7 +109,11 @@ class Site(unittest.TestCase):
                 html = (tree / prefix / path / "index.html").read_text()
                 urls = re.findall(r'<a class="subscribe" href="([^"]+)"', html)
                 self.assertEqual(urls, [SIGNUP[lang]] if lang in languages else [], prefix + path)
-                if lang not in languages:
+                if lang in languages:
+                    label = "Je m’abonne" if lang == "fr" else "Subscribe"
+                    self.assertIn(f'<a class="subscribe" href="{SIGNUP[lang]}">{label} '
+                                  '<span aria-hidden="true">↗</span></a>', html)
+                else:
                     self.assertNotIn(".kit.com", html)
                     self.assertNotIn('class="subscribe"', html)
 
@@ -472,19 +476,13 @@ class Site(unittest.TestCase):
         self.site = json.loads(self.config.read_text(encoding="utf-8"))
         self.run_build("preview")
         self.assert_actions(self.preview, ["en", "fr"])
-        for page, label in (("index.html", "Subscribe in English"),
-                            ("fr/index.html", "Je m’abonne en français")):
-            html = (self.preview / page).read_text(encoding="utf-8")
-            self.assertIn(label, html)
 
     def test_pending_french_url_in_preview(self):
         self.authorize_fixture()
         self.site["kit"]["fr"]["verified_url"] = None
         self.add()
         self.assert_blocked("Kit URL (FR)", ["en"])
-        en = (self.preview / "index.html").read_text()
         fr = (self.preview / "fr/index.html").read_text()
-        self.assertIn("Subscribe in English", en)
         self.assertIn("reste à vérifier", fr)
         for path in self.preview.rglob("*.html"):
             self.assertNotIn(SIGNUP["fr"], path.read_text())
@@ -564,7 +562,6 @@ class Site(unittest.TestCase):
         self.assertIn('class="back" href="/fr/archive/"', french)
         self.assertNotIn("Texte en français.", self.read("letters/alpha/index.html"))
         home = self.read("fr/index.html")
-        self.assertIn("Je m’abonne en français", home)
         self.assertIn("Créer <em>avec l’IA</em>", home)
         self.assertIn("Chaque mois, je fais le lien", home)
         self.assertIn('src="../assets/signal.svg"', (self.preview / "fr/index.html").read_text())

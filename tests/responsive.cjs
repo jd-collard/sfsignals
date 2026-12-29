@@ -105,6 +105,8 @@ async function checkLanguage(page, pathname) {
   if ((route === '/' || route.startsWith('/letters/')) && (!preview || await action.count())) {
     assert.equal(await action.count(), 1);
     assert(await action.isVisible());
+    const name = french ? 'Je m’abonne' : 'Subscribe';
+    assert(await action.and(page.getByRole('link', { name, exact: true })).isVisible());
     assert.equal(await action.getAttribute('href'),
       'https://sf-signals.kit.com/' + (french ? 'inscription' : 'subscribe'));
   } else {
