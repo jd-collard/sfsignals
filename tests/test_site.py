@@ -162,6 +162,26 @@ class Site(unittest.TestCase):
         self.run_build(error="Release blocked")
         self.assertFalse(self.release.exists())
 
+    def test_home_copy_and_metadata_in_both_editions(self):
+        self.run_build("preview")
+        for path, title, field, learning, sources in (
+            ("index.html", "Letters on building with AI.", "software engineering",
+             "what I’ve learned", "the sources worth your time"),
+            ("fr/index.html", "Lettres sur ce qu’on construit avec l’IA.", "génie logiciel",
+             "ce que j’ai appris", "les sources qui méritent votre attention"),
+        ):
+            with self.subTest(path=path):
+                page = (self.preview / path).read_text()
+                heading = re.search(r"<h1>(.*?)</h1>", page)[1]
+                self.assertEqual(re.sub(r"</?em>", "", heading), title)
+                self.assertIn(f"<title>SF Signals — {title}</title>", page)
+                self.assertIn(f'property="og:title" content="SF Signals — {title}"', page)
+                self.assertIn(f'property="og:image:alt" content="SF Signals. {title}', page)
+                intro = re.search(r'<p class="description">(.*?)</p>', page)[1]
+                for phrase in (field, learning, sources):
+                    self.assertIn(phrase, intro)
+                self.assertIn(field, re.search(r'<meta name="description" content="([^"]+)"', page)[1])
+
     def test_zero_issues_and_share_assets(self):
         self.authorize_fixture()
         self.run_build()
@@ -249,7 +269,7 @@ class Site(unittest.TestCase):
             self.assertIn(f'property="og:image" content="{BASE}assets/{card}"', html)
             locale = "fr_FR" if lang == "fr" else "en_US"
             self.assertIn(f'property="og:locale" content="{locale}"', html)
-            alt = "Créer avec l’IA" if lang == "fr" else "Letters on building with AI"
+            alt = "Lettres sur ce qu’on construit avec l’IA." if lang == "fr" else "Letters on building with AI"
             self.assertIn(f'property="og:image:alt" content="SF Signals. {alt}', html)
             title = re.search(r"<title>(.*?)</title>", html)[1]
             desc = re.search(r'<meta name="description" content="(.*?)"', html)[1]
@@ -562,7 +582,7 @@ class Site(unittest.TestCase):
         self.assertIn('class="back" href="/fr/archive/"', french)
         self.assertNotIn("Texte en français.", self.read("letters/alpha/index.html"))
         home = self.read("fr/index.html")
-        self.assertIn("Créer <em>avec l’IA</em>", home)
+        self.assertIn("Lettres sur <em>ce qu’on construit avec l’IA.</em>", home)
         self.assertIn("Chaque mois, je fais le lien", home)
         self.assertIn('src="../assets/signal.svg"', (self.preview / "fr/index.html").read_text())
 

@@ -56,19 +56,19 @@ LABELS = {
         author_label="À propos de l’auteur", by="Par",
         about="Je suis entrepreneur et je mène des recherches sur l’apprentissage par renforcement, "
               "les systèmes multi-agents et la théorie des jeux.",
-        share_alt="SF Signals. Créer avec l’IA. Par Jean-David Collard, PhD.",
-        home_title="SF Signals — Créer avec l’IA",
+        share_alt="SF Signals. Lettres sur ce qu’on construit avec l’IA. Par Jean-David Collard, PhD.",
+        home_title="SF Signals — Lettres sur ce qu’on construit avec l’IA.",
         home_description="Une lettre mensuelle de Jean-David Collard, PhD, qui fait le lien entre "
-                         "la recherche en IA, le développement logiciel et la gestion de produit.",
-        heading="Créer <em>avec l’IA</em>",
-        intro="Chaque mois, je fais le lien entre la recherche en IA, le développement logiciel et "
-              "la gestion de produit. Je partage mes découvertes, les évolutions que j’entrevois et "
-              "les lectures que je recommande.",
+                         "la recherche en IA, le génie logiciel et la gestion de produit.",
+        heading="Lettres sur <em>ce qu’on construit avec l’IA.</em>",
+        intro="Chaque mois, je fais le lien entre des idées issues de la recherche en IA, du génie "
+              "logiciel et de la gestion de produit. Je partage avec vous ce que j’ai appris, ce que "
+              "j’entrevois pour la suite et les sources qui méritent votre attention.",
         subscribe_label="Je m’abonne",
         archive_label="Archives", archive_description="Retrouvez toutes les lettres de SF Signals.",
         all_letters="Toutes les lettres", notes_label="Notes intégrales (en anglais)",
         privacy_label="Confidentialité",
-        privacy_description="Comment SF Signals utilise vos données pour la lettre mensuelle.",
+        privacy_description="Comment SF Signals gère les inscriptions à la lettre mensuelle.",
         pending_notice="Notice en cours de validation. Les inscriptions sont désactivées dans cet aperçu.",
         preview="Aperçu privé.", domain_pending="Domaine du site à confirmer.",
         privacy_pending="Notice de confidentialité à valider.",

@@ -2,6 +2,8 @@
 
 One monthly letter in English and French by Jean-David Collard, PhD, on building with AI. The original notes stay on [JD’s site](https://www.jdcollard.com/). Kit handles subscriptions and email. This static site has no browser scripts, subscriber database, runtime API or delivery credentials.
 
+English is the source for the French translation. Compare both editions side by side, including the headline, introduction, metadata, sharing card and Kit form. Keep the same scope in translation. In particular, sources can include videos and other media as well as articles.
+
 ## Local review
 
 Use Python 3.10+ with the Europe/Paris time zone available. The generator and unit tests need only the standard library. Run from the checkout root.
