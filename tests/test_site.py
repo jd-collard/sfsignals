@@ -165,11 +165,17 @@ class Site(unittest.TestCase):
 
     def test_home_copy_and_metadata_in_both_editions(self):
         self.run_build("preview")
-        for path, title, field, learning, sources in (
-            ("index.html", "Letters on building with AI.", "software engineering",
-             "what I’ve learned", "the sources worth your time"),
-            ("fr/index.html", "Lettres sur ce qu’on construit avec l’IA.", "génie logiciel",
-             "ce que j’ai appris", "les sources qui méritent votre attention"),
+        for path, title, field, paragraphs in (
+            ("index.html", "Letters on building with AI.", "software engineering", [
+                "Once a month, I connect ideas from AI research, software engineering and product "
+                "management. I share what I’ve learned, what I think comes next and the sources worth your time.",
+            ]),
+            ("fr/index.html", "Construire avec l’IA", "développement logiciel", [
+                "Chaque mois, je vous écris pour faire le lien entre la recherche en IA, "
+                "le développement logiciel et la gestion de produit.",
+                "Je partage avec vous ce que j’apprends, les évolutions que j’entrevois "
+                "et les sources qui valent le détour.",
+            ]),
         ):
             with self.subTest(path=path):
                 page = (self.preview / path).read_text()
@@ -178,9 +184,7 @@ class Site(unittest.TestCase):
                 self.assertIn(f"<title>SF Signals — {title}</title>", page)
                 self.assertIn(f'property="og:title" content="SF Signals — {title}"', page)
                 self.assertIn(f'property="og:image:alt" content="SF Signals. {title}', page)
-                intro = re.search(r'<p class="description">(.*?)</p>', page)[1]
-                for phrase in (field, learning, sources):
-                    self.assertIn(phrase, intro)
+                self.assertEqual(re.findall(r'<p class="description">(.*?)</p>', page), paragraphs)
                 self.assertIn(field, re.search(r'<meta name="description" content="([^"]+)"', page)[1])
 
     def test_zero_issues_and_share_assets(self):
@@ -278,7 +282,7 @@ class Site(unittest.TestCase):
             self.assertIn(f'property="og:image" content="{BASE}assets/{card}"', html)
             locale = "fr_FR" if lang == "fr" else "en_US"
             self.assertIn(f'property="og:locale" content="{locale}"', html)
-            alt = "Lettres sur ce qu’on construit avec l’IA." if lang == "fr" else "Letters on building with AI"
+            alt = "Construire avec l’IA." if lang == "fr" else "Letters on building with AI."
             self.assertIn(f'property="og:image:alt" content="SF Signals. {alt}', html)
             title = re.search(r"<title>(.*?)</title>", html)[1]
             desc = re.search(r'<meta name="description" content="(.*?)"', html)[1]
@@ -591,8 +595,8 @@ class Site(unittest.TestCase):
         self.assertIn('class="back" href="/fr/archive/"', french)
         self.assertNotIn("Texte en français.", self.read("letters/alpha/index.html"))
         home = self.read("fr/index.html")
-        self.assertIn("Lettres sur <em>ce qu’on construit avec l’IA.</em>", home)
-        self.assertIn("Chaque mois, je fais le lien", home)
+        self.assertIn("Construire <em>avec l’IA</em>", home)
+        self.assertIn("Chaque mois, je vous écris pour faire le lien", home)
         self.assertIn('src="../assets/jdc-pro.webp"', (self.preview / "fr/index.html").read_text())
 
     def test_incomplete_translation_leaves_release_unchanged(self):

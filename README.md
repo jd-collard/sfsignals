@@ -2,7 +2,7 @@
 
 One monthly letter in English and French by Jean-David Collard, PhD, on building with AI. The original notes stay on [JD’s site](https://www.jdcollard.com/). Kit handles subscriptions and email. This static site has no browser scripts, subscriber database, runtime API or delivery credentials.
 
-English is the source for the French translation. Compare both editions side by side, including the headline, introduction, metadata, sharing card and Kit form. Keep the same scope in translation. In particular, sources can include videos and other media as well as articles.
+English is the source for the French edition. Preserve its meaning and scope in natural French. The monthly label already identifies the format, so the French headline is **Construire avec l’IA**. Check the headline, introduction, metadata, sharing card and Kit form side by side. Keep the two French paragraphs separate and the English introduction in a single paragraph. Sources can include videos and other media as well as articles.
 
 ## Local review
 
