@@ -92,6 +92,20 @@ async function checkLanguage(page, pathname) {
   else assert.equal(await archive.count(), 0);
 
   const route = pathname.slice(prefix.length);
+  const portrait = page.locator('img[src$="/jdc-pro.webp"]');
+  assert.equal(await portrait.count(), 1);
+  assert(await portrait.isVisible());
+  if (route === '/') {
+    const heroPhoto = page.locator('.hero img.portrait');
+    assert.equal(await heroPhoto.getAttribute('alt'), 'Jean-David Collard');
+    const box = await heroPhoto.boundingBox();
+    assert(box && box.width > 60 && Math.abs(box.height - box.width) < 1);
+    assert(await heroPhoto.evaluate(img => getComputedStyle(img).objectFit === 'cover'
+      && getComputedStyle(img).borderRadius === '50%'));
+    assert.equal(await page.locator('.profile img').count(), 0);
+  } else {
+    assert(await page.locator('.profile img').isVisible());
+  }
   const cards = page.locator('a.story');
   const expectedCards = route === '/' ? slugs.slice(0, 1) : route === '/archive/' ? slugs : [];
   assert.equal(await cards.count(), expectedCards.length);

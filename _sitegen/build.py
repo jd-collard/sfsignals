@@ -8,7 +8,6 @@ from pathlib import Path
 from string import Template
 from xml.etree import ElementTree as ET
 
-from artwork import illustration
 from content import ORIGIN, approvals, editions, privacy_digest, read_json, review_notice
 
 HERE = Path(__file__).resolve().parent
@@ -165,7 +164,10 @@ def render(issues, kit, notice, missing, preview):
         if issues:
             archive = f'<a href="{href(route, ARCHIVES[lang])}">{LABELS[lang]["archive_label"]}</a>'
         card_name = "share-fr.png" if lang == "fr" else "share.png"
-        html = template("layout", title=escape(title), description=escape(description),
+        author_photo = "" if route in HOMES.values() else (
+            f'<img width="84" height="84" alt="" src="{assets}/jdc-pro.webp">'
+        )
+        html = template("layout", author_photo=author_photo, title=escape(title), description=escape(description),
                         robots="noindex, nofollow" if preview or error else "index, follow",
                         canonical=canonical, type="article" if article else "website",
                         image=f"{assets}/{card_name}" if preview else f"{ORIGIN}/assets/{card_name}",
@@ -300,12 +302,13 @@ def build(mode, review=None):
         files["CNAME"] = cname
         files["robots.txt"] = f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}/sitemap.xml\n"
         files["sitemap.xml"] = sitemap(files)
-    for name in ASSETS:
+    # The previous public home page may still be cached. Keep its asset URL
+    # available on Pages without requesting the illustration on the new site.
+    for name in (ASSETS if preview else ASSETS + ("signal.svg",)):
         asset = ROOT / "assets" / name
         if asset.resolve() != asset:
             raise ValueError(f"Unexpected symlink for asset {name}")
         files["assets/" + name] = asset.read_bytes()
-    files["assets/signal.svg"] = illustration()
     if mode == "check-pages":
         check_pages(files)
         return

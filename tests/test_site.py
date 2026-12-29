@@ -143,6 +143,7 @@ class Site(unittest.TestCase):
         self.assertEqual(license_text, (ROOT / "assets/fonts/OFL.txt").read_text())
         self.assertTrue((assets / "jdc-pro.webp").read_bytes().startswith(b"RIFF"))
         self.assertIn("<svg", (assets / "mark.svg").read_text())
+        self.assertFalse((assets / "signal.svg").exists())
 
     def test_preview_is_private_and_does_not_bind_domain(self):
         log = self.run_build("preview")
@@ -201,6 +202,14 @@ class Site(unittest.TestCase):
             self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(struct.unpack(">II", image[16:24]), (1200, 630))
         self.assertEqual(self.read("assets/signal.svg").count("<path "), 75)
+        self.assertEqual((self.release / "assets/signal.svg").read_bytes(),
+                         (ROOT / "assets/signal.svg").read_bytes())
+        for path in ("index.html", "fr/index.html"):
+            page = self.read(path)
+            self.assertNotIn("signal.svg", page)
+            self.assertEqual(page.count("jdc-pro.webp"), 1)
+            self.assertIn('class="portrait" src="/assets/jdc-pro.webp"', page)
+            self.assertIn('alt="Jean-David Collard"', page)
 
     def test_order_and_removal_in_same_output(self):
         self.authorize_fixture()
@@ -584,7 +593,7 @@ class Site(unittest.TestCase):
         home = self.read("fr/index.html")
         self.assertIn("Lettres sur <em>ce qu’on construit avec l’IA.</em>", home)
         self.assertIn("Chaque mois, je fais le lien", home)
-        self.assertIn('src="../assets/signal.svg"', (self.preview / "fr/index.html").read_text())
+        self.assertIn('src="../assets/jdc-pro.webp"', (self.preview / "fr/index.html").read_text())
 
     def test_incomplete_translation_leaves_release_unchanged(self):
         self.authorize_fixture()

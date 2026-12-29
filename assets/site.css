@@ -89,19 +89,18 @@ h1, h2, .name { font-family: News, Georgia, serif; font-weight: 450; text-wrap: 
 /* Front page */
 .hero {
   display: grid;
-  grid-template-columns: 55% 45%;
+  grid-template-columns: 44% 12% 1fr;
+  column-gap: 3%;
   align-items: center;
-  padding: clamp(2.5rem, 7.3vw, 3.94rem) 0;
+  padding: clamp(2.5rem, 7.3vw, 5.75rem) 0;
 }
-h1 { font-size: clamp(2.5rem, 7.55vw, 5.76rem); letter-spacing: -.054em; line-height: 1.01 }
+h1 { font-size: clamp(2rem, 6.35vw, 5rem); letter-spacing: -.054em; line-height: 1.01 }
 h1 em { display: block; color: var(--blue); font-weight: 420; letter-spacing: -.052em }
 .description {
-  font-size: clamp(.9375rem, 1.75vw, 1.3rem);
-  max-width: min(36ch, 90%);
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
   line-height: 1.55;
   letter-spacing: -.015em;
   text-wrap: pretty;
-  margin-top: clamp(.94rem, 2.1vw, 1.625rem);
   color: var(--secondary);
 }
 .subscribe {
@@ -120,7 +119,15 @@ h1 em { display: block; color: var(--blue); font-weight: 420; letter-spacing: -.
 }
 .subscribe span { font-size: 1.2em; line-height: 1 }
 a.subscribe:hover { color: white; background: #102e91; text-decoration: none }
-.art { width: 100%; height: auto }
+.portrait {
+  display: block;
+  width: 100%;
+  max-width: 132px;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
 
 /* Issues and reading pages */
 .page { padding: clamp(1.875rem, 5vw, 4.125rem) 0 }
@@ -179,6 +186,13 @@ footer, .status {
 }
 .legal { flex-wrap: wrap; gap: 0 clamp(.875rem, 2.6vw, 2rem) }
 .status { margin-top: 1rem }
+@media (max-width: 50rem) {
+  .hero { grid-template-columns: 1fr 24%; row-gap: 1.75rem }
+  .hero h1 { font-size: 9.3vw }
+  .portrait { justify-self: end }
+  .intro { grid-column: 1/-1 }
+  .description { font-size: clamp(.94rem, 4.3vw, 1.125rem) }
+}
 @media (max-width: 38.75rem) {
   .top { padding: .2rem 0 .94rem }
   .logo { font-size: clamp(1.5rem, 7.8vw, 2.125rem) }
@@ -186,10 +200,8 @@ footer, .status {
   .top:has(.languages) .links { grid-row: 2; grid-column: 1/-1; justify-content: space-between }
   .links a + .freq { display: none }
   .freq { font-size: .625rem; letter-spacing: .04em; gap: .375rem }
-  .hero { grid-template-columns: 1fr; padding: 1.875rem 0 1.625rem }
-  .art { grid-row: 1; margin: 0 auto 1.56rem; height: clamp(6.6rem, 36vw, 10.625rem); object-fit: contain }
-  .intro h1 { font-size: clamp(2rem, 12.95vw, 4.5rem); line-height: 1 }
-  .description { max-width: 42ch; font-size: clamp(.94rem, 4.3vw, 1.125rem); margin-top: 1rem }
+  .hero { row-gap: 1rem; padding: 1.875rem 0 1.625rem }
+  .hero h1 { font-size: 10vw }
   .subscribe { width: 100% }
   .profile { align-items: flex-start }
   .name { font-size: clamp(1.06rem, 5.55vw, 1.625rem) }
