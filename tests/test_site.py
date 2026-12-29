@@ -468,6 +468,15 @@ class Site(unittest.TestCase):
 
         self.assertEqual(source.read_bytes(), original)
 
+    def test_configured_preview_links_each_edition_to_its_kit_page(self):
+        self.site = json.loads(self.config.read_text(encoding="utf-8"))
+        self.run_build("preview")
+        self.assert_actions(self.preview, ["en", "fr"])
+        for page, label in (("index.html", "Subscribe in English"),
+                            ("fr/index.html", "Je m’abonne en français")):
+            html = (self.preview / page).read_text(encoding="utf-8")
+            self.assertIn(label, html)
+
     def test_pending_french_url_in_preview(self):
         self.authorize_fixture()
         self.site["kit"]["fr"]["verified_url"] = None

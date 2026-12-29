@@ -14,6 +14,8 @@ git diff --check HEAD
 
 Open `.preview/index.html` in English or `.preview/fr/index.html` in French. EN and FR always identify the same page in the two editions. Only the other language is a link. The logo, archive, latest letter and privacy link stay within the current edition. The English social card is `assets/share.png` and the French one is `assets/share-fr.png`. Both are 1200 × 630 pixels. There is no language detection, redirect or stored preference. The shared 404 links back to both home pages with root paths so it works even at nested URLs. Other preview links and assets work from disk.
 
+With the verified Kit pages configured, each home has one signup link. **Subscribe in English** opens [the English form](https://sf-signals.kit.com/subscribe) and **Je m’abonne en français** opens [the French form](https://sf-signals.kit.com/inscription). These links leave the offline preview. Inspect the form and its privacy link without submitting an email address.
+
 Private previews use noindex, omit CNAME and the sitemap and explain missing approvals in each language. An unavailable Kit destination hides only that edition’s signup links. A domain or notice problem hides both. A working preview does not test Kit. Keep both generated trees out of Git.
 
 For a bilingual notice awaiting approval, use a UTF-8 Markdown document outside this checkout. Give each language its own heading (`## English` and `## Français`), use `### ` for section headings and one paragraph per line. The following preview replaces the notice locally, always hides signup and never writes an approval. No other mode accepts the review file.
