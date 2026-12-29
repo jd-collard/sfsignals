@@ -196,6 +196,20 @@ async function checkPage(context, pathname, label, width, height) {
       assert(focus.inView && focus.ring, 'No visible keyboard focus on ' + focus.href);
       seen.add(focus.index);
     }
+    // A cached English homepage can still reference the old illustration.
+    if (pathname === '/' && fs.existsSync(path.join(root, 'assets/signal.svg'))) {
+      const overflow = await page.locator('.hero').evaluate(async hero => {
+        const intro = hero.querySelector('.intro');
+        intro.prepend(hero.querySelector('h1'));
+        const art = new Image(420, 398);
+        art.className = 'art';
+        art.src = '/assets/signal.svg';
+        hero.replaceChildren(intro, art);
+        await art.decode();
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      });
+      assert.equal(overflow, 0, 'Cached homepage overflows with the current stylesheet');
+    }
     assert.deepEqual(failures, []);
   } catch (error) {
     throw new Error(pathname + ' at ' + width + '×' + height + ': ' + error.message, { cause: error });

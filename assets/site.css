@@ -120,6 +120,8 @@ h1 em { display: block; color: var(--blue); font-weight: 420; letter-spacing: -.
 }
 .subscribe span { font-size: 1.2em; line-height: 1 }
 a.subscribe:hover { color: white; background: #102e91; text-decoration: none }
+/* Keep the previous homepage usable while its HTML is cached. */
+.hero > .art { grid-column: 2/-1; width: 100%; max-width: 420px; min-width: 0; height: auto; justify-self: center }
 .portrait {
   display: block;
   width: 100%;
@@ -191,6 +193,7 @@ footer, .status {
   .hero { grid-template-columns: 1fr 24%; row-gap: 1.75rem }
   .hero h1 { font-size: 9.3vw }
   .portrait { justify-self: end }
+  .hero > .art { grid-column: 1/-1 }
   .intro { grid-column: 1/-1 }
   .description { font-size: clamp(.94rem, 4.3vw, 1.125rem) }
 }

@@ -276,6 +276,7 @@ class Site(unittest.TestCase):
             self.assertNotRegex(html, r"<(form|script|input|iframe)\b|Private preview|\.preview")
             lang = "fr" if route.startswith("fr/") else "en"
             self.assertIn(f'<html lang="{lang}">', html)
+            self.assertRegex(html, r'rel="stylesheet" href="/assets/site\.css\?v=[0-9]+"')
             research = "je mène des recherches" if lang == "fr" else "I conduct research"
             self.assertIn(research, html)
             card = "share-fr.png" if lang == "fr" else "share.png"
@@ -583,7 +584,11 @@ class Site(unittest.TestCase):
                 for attr in re.findall(r'(?:href|src)="(.*?)"', body):
                     if not attr.startswith(("https://", "#")):
                         self.assertFalse(attr.startswith("/"))
-                        self.assertTrue((page.parent / attr).is_file(), (path, attr))
+                        target = urlsplit(attr)
+                        if target.query:
+                            self.assertTrue(target.path.endswith("assets/site.css"))
+                            self.assertRegex(target.query, r"^v=[0-9]+$")
+                        self.assertTrue((page.parent / target.path).is_file(), (path, attr))
 
         french = self.read("fr/letters/alpha/index.html")
         self.assertIn('datetime="2023-01-03">3 janvier 2023', french)
@@ -618,6 +623,20 @@ class Site(unittest.TestCase):
         self.authorize_fixture()
         (self.root / "CNAME").write_text("example.org")
         self.assert_blocked("CNAME")
+
+    def test_missing_cname_blocks_signup_in_both_editions(self):
+        self.authorize_fixture()
+        (self.root / "CNAME").unlink()
+        self.assert_blocked("CNAME")
+
+    def test_invalid_notice_block_disables_both_editions_even_with_matching_digest(self):
+        for block in ("", "##   ", None):
+            with self.subTest(block=block):
+                self.authorize_fixture()
+                privacy = self.site["privacy"]
+                privacy["paragraphs"]["fr"].insert(1, block)
+                privacy["approved_sha256"] = self.run_build("privacy-digest")
+                self.assert_blocked("privacy")
 
     def test_pages_check_requires_current_approvals_and_exact_root(self):
         self.run_build("check-pages", error="Release blocked")
